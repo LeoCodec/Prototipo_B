@@ -137,25 +137,36 @@ def _date(text):
     return ""
 
 
-def _amount_after(text, phrase):
+def _amount_after(text, phrase, default="mensual"):
     folded = _fold(text)
     target = _fold(phrase)
-    match = re.search(rf"\b{re.escape(target)}\b", folded)
-    if not match:
+    # Separadores monetarios se mantienen; no recorrer el resto del caso.
+    pattern = (rf"\b{re.escape(target)}\b\s*(?:de\s+|es\s+de\s+|son\s+|cuesta\s+|pagan\s+|paga\s+|por\s+|:\s*)?"
+               r"(?:(mensual(?:mente)?|bimestral(?:mente)?|trimestral(?:mente)?|cuatrimestral(?:mente)?|semestral(?:mente)?|anual(?:mente)?)\s+(?:de\s+)?)?"
+               r"\$?\s*(\d+(?:[,.]\d+)*)(?!\d|[,.]\d)(?:\s+(?:pesos|mxn))?")
+    matches = list(re.finditer(pattern, folded))
+    if len(matches) != 1:
+        return None, None  # ambiguo: revisión manual
+    match = matches[0]
+    prefix = folded[max(0,match.start()-40):match.start()]
+    if re.search(r"\b(?:no paga(?:n)?|sin|no tiene(?:n)?|no hay)\s+(?:de\s+)?$",prefix):
         return None, None
-
-    tail = text[match.end():]
-    tail = re.split(r"[.;]", tail, maxsplit=1)[0]
-    amount = _money(tail)
-    if amount is None:
+    tail = folded[match.end():]
+    suffix = re.match(r"\s*(?:al mes|por mes|cada (?:dos|tres|cuatro|seis) meses|al ano|por ano|cada ano|mensual(?:mente)?|bimestral(?:mente)?|trimestral(?:mente)?|cuatrimestral(?:mente)?|semestral(?:mente)?|anual(?:mente)?)\b",tail)
+    if re.match(r"\s*(?:semanal(?:mente)?|quincenal(?:mente)?|por semana|cada semana|cada quincena)\b",tail):
         return None, None
-
-    return amount, _period(tail, "mensual")
+    period_text = match.group(1) or (suffix.group(0) if suffix else "")
+    if _fold(period_text).strip() in {"al ano","por ano","cada ano"}:
+        period = "anual"
+    else:
+        period = _period(period_text,default)
+    if re.match(r"\s*(?:mil|millones?)\b",tail): return None, None
+    return _money(match.group(2)),period
 
 
 def _expense(text, aliases, default):
     for alias in sorted(aliases, key=len, reverse=True):
-        value, period = _amount_after(text, alias)
+        value, period = _amount_after(text, alias, default)
         if value is not None:
             return value, period or default
     return None, None
@@ -188,17 +199,23 @@ def _name_in(segment):
 
 def _money_after_verb(segment, verbs):
     folded = _fold(segment)
-    for verb in verbs:
-        match = re.search(rf"\b{re.escape(_fold(verb))}\b", folded)
-        if not match:
-            continue
-        amount = _money(segment[match.end():])
-        if amount is not None:
-            return amount
-    return None
+    # Exigir importe próximo al verbo; si se indica otra periodicidad no rellenar un campo mensual.
+    pattern = (r"\b(?:" + "|".join(re.escape(_fold(v)) for v in verbs) +
+               r")\b\s*(?:(?:un\s+)?(?:ingreso|sueldo|salario)\s+)?(?:mensual\s+)?(?:de\s+)?\$?\s*(\d+(?:[,.]\d+)*)(?!\d|[,.]\d)(?:\s+(?:pesos|mxn))?")
+    matches = list(re.finditer(pattern, folded))
+    if len(matches)!=1:
+        return None
+    match=matches[0]
+    if re.search(r"\bno\s+$", folded[:match.start()]):
+        return None
+    tail=folded[match.end():]
+    if re.match(r"\s*(?:semanal(?:mente)?|quincenal(?:mente)?|anual(?:mente)?|bimestral(?:mente)?|trimestral(?:mente)?|semestral(?:mente)?|por semana|cada semana|cada quincena|al ano|por ano|cada (?:dos|tres|cuatro|seis) meses)\b",tail):
+        return None
+    if re.match(r"\s*(?:mil|millones?)\b",tail): return None
+    return _money(match.group(1))
 
 
-def interpret_dictation(text):
+def interpret_dictation_legacy(text):
     original = _clean(text)
     folded = _fold(original)
 
@@ -256,7 +273,7 @@ def interpret_dictation(text):
             data["apellido_paterno_alumno"] = parts[1]
         detected.append("Nombre del alumno")
 
-    age = re.search(r"(?:tiene|edad(?: de)?)\s+(\d{1,2})\s+años", folded)
+    age = re.search(r"\b(?:alumno|alumna|estudiante|nino|nina)\b[^.;,]{0,75}?\b(?:tiene|edad(?: de)?)\s+(\d{1,2})\s+anos", folded)
     if age:
         data["edad"] = age.group(1)
         detected.append("Edad del alumno")
@@ -279,12 +296,20 @@ def interpret_dictation(text):
         data["beca_actual_pct"] = scholarship.group(1).replace(",", ".")
         detected.append("Beca actual")
 
-    segments = [x.strip() for x in re.split(r"[.;\n]+", original) if x.strip()]
+    # No dividir decimales. Separar sujetos familiares explícitos dentro de una oración.
+    segments = [x.strip() for x in re.split(r"(?<!\d)\.|\.(?!\d)|[;\n]+|(?:,\s*|\s+y\s+)(?=(?:el|la|su)\s+(?:padre|madre|pap[aá]|mam[aá]|abuelo|abuela|hermano|hermana|tutor|tutora|t[ií]o|t[ií]a)\b)", original, flags=re.I) if x.strip()]
+    count = re.search(r"(?:familia|hogar)\s+(?:esta\s+)?(?:integrada?|integrado|compuesta?|compuesto)\s+por\s+(\d+|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\s+(?:personas|integrantes|miembros)",folded)
+    if count:
+        detected.append("Integrantes declarados: " + count.group(1) + " (verifique la lista; no se crean personas ficticias)")
     for segment in segments:
         relation_alias, relation = _relation_in(segment)
         if not relation:
             continue
 
+        labels = {label for alias,label in RELATIONS.items() if re.search(rf"\b{re.escape(_fold(alias))}\b",_fold(segment))}
+        if len(labels)>1:
+            warnings.append("Una frase menciona varios parentescos. Separe cada integrante en una oración.")
+            continue
         name = _name_in(segment) or relation
         age_match = re.search(r"\b(\d{1,2})\s+años\b", segment, re.I)
 
@@ -314,7 +339,7 @@ def interpret_dictation(text):
             "responsable": responsible,
         })
 
-        income = _money_after_verb(segment, ("gana", "ingresa", "percibe", "sueldo"))
+        income = _money_after_verb(segment, ("gana", "ingresa", "percibe", "recibe", "sueldo"))
         contribution = _money_after_verb(
             segment,
             ("aporta", "da", "apoya con", "coopera con", "contribuye con"),
@@ -351,6 +376,20 @@ def interpret_dictation(text):
         })
         detected.append(f"{concept}: {value:g} ({period or 'mensual'})")
 
+    # Si una misma persona aparece varias veces, no sumar ni resolver conflictos automáticamente.
+    def unique_rows(items, keys):
+        groups = {}
+        for row in items:
+            key = tuple(_fold(str(row.get(k,""))) for k in keys)
+            groups.setdefault(key, []).append(row)
+        out=[]
+        for vals in groups.values():
+            if all(v==vals[0] for v in vals): out.append(vals[0])
+            else: warnings.append("Hay datos repetidos o contradictorios de un integrante; complete esa fila manualmente.")
+        return out
+    family = unique_rows(family,("nombre","parentesco"))
+    incomes = unique_rows(incomes,("integrante",))
+    warnings.append("Revise los importes, nombres y periodicidades. Los valores ambiguos pueden quedar sin detectar.")
     if not family:
         warnings.append("No se identificaron integrantes familiares con suficiente claridad.")
     if not incomes:
@@ -364,3 +403,7 @@ def interpret_dictation(text):
         "detected": detected,
         "warnings": warnings,
     }
+
+
+# PS44: intérprete narrativo local, conserva la API existente.
+from .narrative_parser import interpret_dictation

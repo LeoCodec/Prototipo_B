@@ -1,0 +1,17 @@
+.git
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+**/__pycache__/
+**/*.pyc
+instance/
+uploads/
+exports/
+.vscode/
+.pytest_cache/
+backup_ps*/
+IPPLIAP_Voz_Periodicidad_PS38_PS39/
+payload/
+estructura_git.txt

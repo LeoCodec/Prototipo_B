@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Estudios socioecon&oacute;micos<script src="{{ url_for('static', filename='js/institutional_voice.js') }}"></script>
+{% block title %}Estudios socioecon&oacute;micos
 {% endblock %}{% block page_name %}Estudios socioecon&oacute;micos{% endblock %}
 {% block content %}
 <section class="page-title-card"><div><span class="eyebrow">GESTI&Oacute;N INSTITUCIONAL</span><h1>Estudios socioecon&oacute;micos</h1><p>Capture cada expediente manualmente, revise la cuota de referencia y genere Word o Excel.</p></div></section>
@@ -12,4 +12,5 @@
         onclick="return confirm('¿Eliminar definitivamente este caso?');">Eliminar</button></article>{% else %}<article class="review-card"><h3>No hay casos registrados</h3><p>Cree el primer estudio desde el formulario superior.</p></article>{% endfor %}
 </div></form></section>
 <style>.manual-new-form{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:end}.manual-new-form label{display:flex;flex-direction:column;gap:7px;font-weight:700}.select-case{display:flex;gap:8px;align-items:center;margin-bottom:12px;font-weight:700}.btn-danger{border-color:#b42318;color:#b42318;background:#fff}.section-heading{display:flex;justify-content:space-between;gap:16px;align-items:end;margin-bottom:18px}@media(max-width:760px){.manual-new-form{grid-template-columns:1fr}.section-heading{align-items:stretch;flex-direction:column}}</style>
+<script src="{{ url_for('static', filename='js/institutional_voice.js') }}"></script>
 {% endblock %}

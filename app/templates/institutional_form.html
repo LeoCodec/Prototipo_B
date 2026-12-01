@@ -7,16 +7,17 @@
 <article class="review-card voice-card">
 <span class="eyebrow">CAPTURA ASISTIDA POR VOZ</span>
 <h2>Dictar el caso</h2>
-<p>Describa el caso con sus propias palabras. Después revise la transcripción y pulse <strong>Interpretar y rellenar</strong>.</p>
+<p>Describa el caso con sus propias palabras. Después revise la transcripción y pulse <strong>Interpretar y revisar</strong>.</p>
 <div class="voice-actions">
 <button class="btn btn-primary" type="button" id="voiceStart">Dictar caso</button>
 <button class="btn" type="button" id="voiceStop" disabled>Detener</button>
-<button class="btn" type="button" id="voiceInterpret">Interpretar y rellenar</button>
+<button class="btn" type="button" id="voiceInterpret">Interpretar y revisar</button>
+<button class="btn btn-primary" type="button" id="voiceConfirm" disabled>Confirmar y aplicar</button>
 </div>
 <label class="full-label">Transcripción del dictado
 <textarea id="voiceTranscript" name="dictado_original" rows="6" placeholder="Ejemplo: El alumno José López tiene 7 años. La madre Ana López es responsable y aporta 6500. Agua 450 bimestral. Renta 3000 mensual."></textarea>
 </label>
-<label class="voice-check"><input type="checkbox" id="voiceOverwrite"> Permitir que el dictado sobrescriba campos que ya tienen información.</label>
+<label class="voice-check"><input type="checkbox" id="voiceOverwrite"> Permitir actualizar campos y filas coincidentes que ya tienen información.</label>
 <p id="voiceStatus" class="muted">El micrófono se activa únicamente al presionar el botón.</p>
 <div id="voiceDetected" class="voice-result"></div>
 <div id="voiceWarnings" class="voice-warning"></div>
@@ -33,9 +34,15 @@
 {{ input('maps_url_manual','Enlace de Google Maps confirmado (opcional)','url') }}
 </div>
 <p class="muted">Si Google Maps muestra varias coincidencias, pegue el enlace que usted confirm&oacute; manualmente. Ese enlace tendr&aacute; prioridad.</p>
-<a id="mapsLink" class="btn" target="_blank" rel="noopener">Abrir en Google Maps</a></div><img id="mapsPreview" alt="Mapa de referencia" hidden></div></article></section>
+<section id="mapAttachment" data-url="{{ url_for('institutional.map_attachment',study_id=study.id) }}" style="border:1px dashed #77945a;border-radius:12px;padding:14px;margin:12px 0" tabindex="0">
+<strong>Captura de ubicación (opcional)</strong><p>Arrastre una imagen aquí, haga clic en esta zona y pegue con Ctrl+V, o seleccione un archivo.</p>
+<input id="mapFile" type="file" accept="image/png,image/jpeg,image/webp">
+<p id="mapAttachmentStatus" role="status" aria-live="polite"></p>
+<img id="mapAttachmentPreview" alt="Captura de referencia" style="max-width:100%;max-height:360px" hidden>
+<button type="button" class="btn" id="mapAttachmentDelete" hidden>Eliminar captura</button>
+</section><a id="mapsLink" class="btn" target="_blank" rel="noopener">Abrir en Google Maps</a></div><img id="mapsPreview" alt="Mapa de referencia" hidden></div></article></section>
 <section class="section"><article class="review-card"><span class="eyebrow">4 &middot; SITUACI&Oacute;N ECON&Oacute;MICA</span><h2>Ingresos del hogar</h2><div class="table-wrap"><table class="entry-table wide"><thead><tr><th>Integrante</th><th>Lugar de trabajo</th><th>Antig&uuml;edad</th><th>Puesto</th><th>Ingreso mensual</th><th>Aportaci&oacute;n mensual</th><th></th></tr></thead><tbody id="incomeRows"></tbody></table></div><button class="btn" type="button" id="addIncome">+ Agregar ingreso</button><div class="form-grid" style="margin-top:14px">{{ input('total_ingresos','Total de ingresos mensual (opcional si se llenan aportaciones)','number','0.01') }}{{ input('beca_actual_pct','Beca actual del alumno (%)','number','0.01') }}</div></article></section>
-<section class="section"><article class="review-card"><span class="eyebrow">5 &middot; DISTRIBUCI&Oacute;N DEL GASTO</span><h2>Gastos familiares</h2><p class="muted">Predial, gastos anuales y vacaciones se convierten a equivalente mensual dividiendo entre 12.</p><div class="form-grid money-grid">{{ input('predial_anual','Impuesto predial anual (MXN)','number','0.01') }}{{ input('gastos_anuales','Otros gastos anuales (MXN)','number','0.01') }}{{ input('vacaciones_anual','Vacaciones anual (MXN)','number','0.01') }}{{ input('renta','Renta mensual (MXN)','number','0.01') }}{{ input('luz','Luz mensual (MXN)','number','0.01') }}{{ input('agua','Agua mensual (MXN)','number','0.01') }}{{ input('telefono_gasto','Tel&eacute;fono mensual (MXN)','number','0.01') }}{{ input('gas','Gas mensual (MXN)','number','0.01') }}{{ input('alimentos','Alimentos mensual (MXN)','number','0.01') }}{{ input('automovil','Autom&oacute;vil mensual (MXN)','number','0.01') }}{{ input('pasajes','Pasajes mensual (MXN)','number','0.01') }}{{ input('colegiaturas','Colegiaturas mensual (MXN)','number','0.01') }}{{ input('vestido','Vestido mensual (MXN)','number','0.01') }}{{ input('medico_medicinas','M&eacute;dico y medicinas mensual (MXN)','number','0.01') }}{{ input('muebles_hogar','Muebles del hogar mensual (MXN)','number','0.01') }}{{ input('creditos_personales','Cr&eacute;ditos personales mensual (MXN)','number','0.01') }}{{ input('otros_gastos','Otros gastos mensual (MXN)','number','0.01') }}</div>
+<section class="section"><article class="review-card"><span class="eyebrow">5 &middot; DISTRIBUCI&Oacute;N DEL GASTO</span><h2>Gastos familiares</h2><p class="muted">Seleccione la periodicidad real de cada gasto. El sistema calcula su equivalente mensual.</p><div class="form-grid money-grid">{{ input('predial_anual','Impuesto predial (MXN)','number','0.01') }}{{ input('gastos_anuales','Otros gastos anuales (MXN)','number','0.01') }}{{ input('vacaciones_anual','Vacaciones (MXN)','number','0.01') }}{{ input('renta','Renta (MXN)','number','0.01') }}{{ input('luz','Luz (MXN)','number','0.01') }}{{ input('agua','Agua (MXN)','number','0.01') }}{{ input('telefono_gasto','Tel&eacute;fono (MXN)','number','0.01') }}{{ input('gas','Gas (MXN)','number','0.01') }}{{ input('alimentos','Alimentos (MXN)','number','0.01') }}{{ input('automovil','Autom&oacute;vil (MXN)','number','0.01') }}{{ input('pasajes','Pasajes (MXN)','number','0.01') }}{{ input('colegiaturas','Colegiaturas (MXN)','number','0.01') }}{{ input('vestido','Vestido (MXN)','number','0.01') }}{{ input('medico_medicinas','M&eacute;dico y medicinas (MXN)','number','0.01') }}{{ input('muebles_hogar','Muebles del hogar (MXN)','number','0.01') }}{{ input('creditos_personales','Cr&eacute;ditos personales (MXN)','number','0.01') }}{{ input('otros_gastos','Otros gastos (MXN)','number','0.01') }}</div>
 
 <h3 style="margin-top:22px">Gastos adicionales o apoyos especiales</h3>
 
@@ -67,12 +74,12 @@ implantes, terapias, tratamientos, pagos extraordinarios u otros apoyos.
 <section class="section"><article class="review-card"><span class="eyebrow">SALUD Y CONTEXTO</span><h2>Informaci&oacute;n cualitativa</h2><div class="form-grid">{{ input('servicio_medico','Servicio m&eacute;dico') }}{{ input('enfermedades_cronicas','Enfermedades cr&oacute;nicas en la familia') }}{{ input('tiempo_libre','Tiempo libre') }}{{ input('final_fee','Cuota final autorizada (MXN)','number','0.01') }}</div><label class="full-label">Observaciones<textarea name="observaciones" rows="4"></textarea></label><label class="full-label">Contexto sociofamiliar<textarea name="contexto_sociofamiliar" rows="5" placeholder="Separaci&oacute;n de padres, aportaciones parciales, apoyo de abuelos, ingresos irregulares, becas u otras circunstancias relevantes."></textarea></label>
 
 <div class="context-review">
-<strong>Aspectos detectados para revisi?n humana</strong>
+<strong>Aspectos detectados para revisión humana</strong>
 <ul id="contextFlags">
-<li>Sin alertas autom?ticas. La valoraci?n final sigue siendo institucional.</li>
+<li>Sin alertas automáticas. La valoración final sigue siendo institucional.</li>
 </ul>
 <small>
-Estas notas son descriptivas. No clasifican a la familia ni modifican por s? solas la cuota.
+Estas notas son descriptivas. No clasifican a la familia ni modifican por sí solas la cuota.
 </small>
 </div>
 
@@ -118,7 +125,9 @@ margin:12px 0
 .voice-warning{background:#fff8e6;border:1px solid #ead59b}
 .voice-privacy{font-size:.9rem;margin-top:14px;padding:12px;border-left:4px solid #77a836;background:#f7f9f4}
 .period-select{margin-top:7px}
-@media(max-width:900px){.form-grid,.metric-grid,.map-card{grid-template-columns:1fr}.money-grid{grid-template-columns:1fr 1fr}}@media(max-width:600px){.money-grid{grid-template-columns:1fr}}</style>
+@media(max-width:900px){.form-grid,.metric-grid,.map-card{grid-template-columns:1fr}.money-grid{grid-template-columns:1fr 1fr}}@media(max-width:600px){.money-grid{grid-template-columns:1fr}}
+.map-card{grid-template-columns:minmax(0,1fr)} #mapAttachment [hidden], #mapsPreview[hidden]{display:none!important} #mapAttachment input[type=file]{max-width:100%} #mapAttachmentPreview{object-fit:contain}
+</style>
 <script>
 const initial={{ payload|tojson }},form=document.getElementById('studyForm'),state=document.getElementById('saveState'),familyBody=document.getElementById('familyRows'),incomeBody=document.getElementById('incomeRows'),extraBody=document.getElementById('extraExpenseRows'),familyNames=document.getElementById('familyNames');let timer=null,saving=false;
 function esc(v){return String(v??'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;')}
@@ -183,7 +192,7 @@ const arr=Array.isArray(c.context_flags)?c.context_flags:[];
 
 flags.innerHTML=arr.length
 ?arr.map(x=>`<li>${esc(x)}</li>`).join('')
-:'<li>Sin alertas autom?ticas. La valoraci?n final sigue siendo institucional.</li>';
+:'<li>Sin alertas automáticas. La valoración final sigue siendo institucional.</li>';
 
 document.getElementById('responsibleCount').textContent=
 Number(c.responsible_count||rows(familyBody).filter(x=>x.responsable).length)
@@ -194,4 +203,5 @@ const d=initial.data||{};for(const el of form.elements){if(el.name&&d[el.name]!=
 form.addEventListener('input',schedule);form.addEventListener('change',schedule);document.getElementById('addFamily').onclick=()=>{addFamily();schedule()};document.getElementById('addIncome').onclick=()=>{addIncome();schedule()};document.getElementById('addExtraExpense').onclick=()=>{addExtraExpense();schedule()};document.addEventListener('click',e=>{if(e.target.classList.contains('remove-row')){e.target.closest('tr').remove();updateFamilyMeta();schedule()}});familyBody.addEventListener('input',updateFamilyMeta);familyBody.addEventListener('change',updateFamilyMeta);document.getElementById('generatePreview').onclick=async()=>{const j=await save();if(j)document.querySelector('.preview-panel').scrollIntoView({behavior:'smooth',block:'center'})};
 </script>
 <script src="{{ url_for('static', filename='js/institutional_voice.js') }}"></script>
+<script src="{{ url_for('static', filename='js/map_attachment.js') }}"></script>
 {% endblock %}

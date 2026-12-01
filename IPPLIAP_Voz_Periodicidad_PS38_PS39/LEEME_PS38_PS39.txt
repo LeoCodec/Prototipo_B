@@ -1,0 +1,31 @@
+IPPLIAP - PS38 / PS39
+Captura asistida por voz + periodicidad de gastos (version preliminar)
+
+IMPORTANTE:
+Este ZIP contiene una carpeta payload. NO copie solo los .ps1 al proyecto.
+Descomprima el ZIP completo y ejecute los .ps1 desde la carpeta descomprimida.
+Los scripts modifican automaticamente C:\Users\Leo\Documents\Prototipo_B.
+
+Novedades:
+- Dictar nombre al crear expediente.
+- Dictado completo al inicio del formulario.
+- Transcripcion editable antes de interpretar.
+- Deteccion preliminar de alumno, familiares, responsables, ingresos, aportaciones, beca y gastos.
+- Periodicidades: mensual, bimestral, trimestral, cuatrimestral, semestral y anual.
+- Conversion automatica al equivalente mensual para los calculos.
+- No se guarda audio dentro de Prototipo_B.
+
+Secuencia:
+1. Descomprima este ZIP completo.
+2. Abra PowerShell en la carpeta descomprimida.
+3. Unblock-File .\38_voz_periodicidad_preliminar.ps1
+4. Unblock-File .\39_validar_voz_periodicidad.ps1
+5. Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+6. .\38_voz_periodicidad_preliminar.ps1
+7. .\39_validar_voz_periodicidad.ps1
+8. Solo si PS39 termina con 0 FALLOS, pruebe visualmente con .\dev.ps1 desde el proyecto.
+
+Nota de privacidad:
+SpeechRecognition depende del navegador. Algunos navegadores pueden procesar el audio
+mediante servicios del proveedor. Use esta funcion unicamente con autorizacion institucional
+y de la persona entrevistada.

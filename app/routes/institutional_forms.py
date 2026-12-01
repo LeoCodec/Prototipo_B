@@ -2,6 +2,7 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 import shutil
+from app.services.map_attachment_service import attachment_path, save_attachment
 from flask import Blueprint,current_app,flash,jsonify,redirect,render_template,request,send_file,url_for
 from app.extensions import db
 from app.models.study import Study
@@ -46,6 +47,25 @@ def dictation(study_id):
     result=interpret_dictation(speech[:15000])
     return jsonify(ok=True,**result)
 
+@institutional_bp.route("/<int:study_id>/mapa-captura", methods=["GET","POST","DELETE"])
+def map_attachment(study_id):
+    Study.query.get_or_404(study_id)
+    path=attachment_path(current_app.instance_path,study_id)
+    if request.method=="GET":
+        if not path.is_file(): return "",404
+        response=send_file(path,mimetype="image/jpeg",conditional=False,max_age=0)
+        response.headers["Cache-Control"]="private, no-store"
+        return response
+    if request.headers.get("X-Requested-With")!="XMLHttpRequest": return jsonify(ok=False,error="Solicitud no válida"),403
+    if request.method=="DELETE":
+        path.unlink(missing_ok=True)
+        return jsonify(ok=True)
+    try:
+        save_attachment(path,request.files.get("image"))
+    except ValueError as exc:
+        return jsonify(ok=False,error=str(exc)),400
+    return jsonify(ok=True)
+
 @institutional_bp.get("/<int:study_id>/preview")
 def preview(study_id):
     s=Study.query.get_or_404(study_id);return render_template("institutional_preview.html",study=s,payload=load_form(current_app.instance_path,study_id))
@@ -69,7 +89,7 @@ def bulk_excel():
 
 @institutional_bp.post("/<int:study_id>/eliminar")
 def delete(study_id):
-    s=Study.query.get_or_404(study_id);delete_form(current_app.instance_path,study_id)
+    s=Study.query.get_or_404(study_id);delete_form(current_app.instance_path,study_id);attachment_path(current_app.instance_path,study_id).unlink(missing_ok=True)
     for p in (Path(current_app.instance_path)/"field_extractions"/f"study_{study_id}.json",Path(current_app.instance_path)/"analysis"/f"study_{study_id}.json"):
         if p.exists():p.unlink()
     db.session.delete(s);db.session.commit();flash("Caso eliminado.","success");return redirect(url_for("institutional.index"))

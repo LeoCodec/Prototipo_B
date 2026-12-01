@@ -141,7 +141,7 @@ def _context_flags(data,calc,extras):
     if income>0 and available<=0:
         flags.append(
             "Los gastos registrados igualan o superan el ingreso mensual; "
-            "conviene revisar este punto durante la valoraci?n."
+            "conviene revisar este punto durante la valoración."
         )
     elif income>0 and burden>=80:
         flags.append(
@@ -170,7 +170,7 @@ def _context_flags(data,calc,extras):
 
     salud=(
         "implante","medic","terapia","tratamiento","hospital",
-        "cirug","pr?tesis","protesis","aparato audit","auxiliar audit"
+        "cirug","prótesis","protesis","aparato audit","auxiliar audit"
     )
 
     if any(x in texto for x in salud):
@@ -181,14 +181,14 @@ def _context_flags(data,calc,extras):
 
     apoyo=(
         "abuelo","abuela","apoyo","aporta",
-        "aportaci?n parcial","aportacion parcial",
+        "aportación parcial","aportacion parcial",
         "separad","madre soltera","padre soltero","tutor"
     )
 
     if any(x in texto for x in apoyo):
         flags.append(
             "Se registran apoyos familiares o una estructura particular de cuidado "
-            "que debe considerarse dentro de la valoraci?n social."
+            "que debe considerarse dentro de la valoración social."
         )
 
     return flags
@@ -274,9 +274,9 @@ def calculate_reference(data,family_members=None,income_rows=None,extra_expenses
         )
     else:
         explanation=(
-            "La cuota de referencia toma el menor l?mite entre el tope configurado, "
+            "La cuota de referencia toma el menor límite entre el tope configurado, "
             "un porcentaje del ingreso y un porcentaje de la disponibilidad. "
-            "Es orientativa y no sustituye la valoraci?n institucional."
+            "Es orientativa y no sustituye la valoración institucional."
         )
 
     calc={

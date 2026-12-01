@@ -1,0 +1,8 @@
+PS40 corrige el dictado que se detiene inmediatamente.
+Pruebe primero en Chrome/Edge normal.
+El hotfix:
+- solicita permiso al micrófono;
+- muestra el error real;
+- reinicia la sesión si el navegador la corta;
+- conserva la transcripción;
+- no cambia Flask, cálculos ni reportes.

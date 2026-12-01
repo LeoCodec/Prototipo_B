@@ -39,6 +39,7 @@
     let finalText = "";
 
     recognition.onstart = () => {
+      finalText = "";
       if (onStart) onStart();
     };
 
@@ -244,43 +245,101 @@
     el.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
+  let pendingResult = null;
+  let pendingText = "";
+  const confirmButton = document.getElementById("voiceConfirm");
+  function showList(target, title, items) {
+    target.replaceChildren();
+    if (!items.length) return;
+    const heading = document.createElement("strong"); heading.textContent = title;
+    const ul = document.createElement("ul");
+    items.forEach(value => { const li=document.createElement("li"); li.textContent=String(value); ul.append(li); });
+    target.append(heading,ul);
+  }
+  function previewResult(result) {
+    const items = [...(result.detected || [])];
+    const manualTotal=form.elements.namedItem('total_ingresos');
+    if((result.income_rows||[]).length && manualTotal && String(manualTotal.value).trim())items.push('Aviso: total manual '+manualTotal.value+' MXN prevalece sobre las filas de ingresos.');
+    (result.family_members || []).forEach(x=>items.push(`Integrante: ${x.nombre} / ${x.parentesco} / ${x.edad || "edad no indicada"}`));
+    (result.income_rows || []).forEach(x=>items.push(`Ingreso: ${x.integrante} / ${x.ingreso_mensual === "" || x.ingreso_mensual == null ? "no indicado" : x.ingreso_mensual}; aportación: ${x.aportacion_mensual === "" || x.aportacion_mensual == null ? "no indicada" : x.aportacion_mensual}`));
+    showList(detectedBox,"Propuesta (todavía no aplicada):",items.length?items:["Sin datos estructurados"]);
+    showList(warningsBox,"Revise:",result.warnings || []);
+    status.textContent="Revise la propuesta. Confirmar aplicará los datos y activará el guardado automático.";
+    confirmButton.disabled=false;
+  }
+  function norm(value){return String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase();}
+  function addUnique(body, item, keys, add) {
+    const candidates = [...body.querySelectorAll('tr')];
+    const get = (tr,k)=>tr.querySelector(`[data-k="${k}"]`);
+    const same = candidates.filter(tr=>keys.every(k=>norm(get(tr,k)?.value)===norm(item[k])));
+    const report = message => { const p=document.createElement('p');p.textContent=message;warningsBox.append(p); };
+    if(same.length>1){report('Varias filas coinciden; revise manualmente: '+keys.map(k=>item[k]).join(' / '));return false;}
+    if(same.length===1){
+      const tr=same[0];
+      const hadAmount=String(get(tr,'monto_mensual')?.value||'').trim()!=='';
+      Object.entries(item).forEach(([key,val])=>{
+        if(body===extraBody && key==='periodicidad' && !overwrite.checked && hadAmount)return;
+        const el=get(tr,key);
+        if(!el||val===undefined||val===null||val==='')return;
+        if(el.type==='checkbox'){if(val===true)el.checked=true;return;}
+        if(overwrite.checked||!String(el.value).trim())el.value=val;
+      });return true;
+    }
+    // Do not create a second person based on an uncertain or changed name.
+    const roles = ['padre','madre','abuelo','abuela','hermano','hermana','tio','tia','tutor','tutora'];
+    if(body===familyBody && candidates.some(tr=>norm(get(tr,'parentesco')?.value)===norm(item.parentesco))){
+      report('Ya existe un integrante con ese parentesco. Revise el nombre antes de agregar otra fila: '+item.nombre);return false;
+    }
+    if(body===incomeBody){
+      const names=rows(familyBody).map(x=>norm(x.nombre));
+      if(!names.includes(norm(item.integrante)) || (roles.includes(norm(item.integrante)) && candidates.some(tr=>norm(get(tr,'integrante')?.value) && norm(get(tr,'integrante')?.value)!==norm(item.integrante)))){
+        report('No se pudo asociar con seguridad el ingreso a un integrante: '+item.integrante);return false;
+      }
+    }
+    add(item); return true;
+  }
   function applyResult(result) {
+    const appliedAmounts = new Set();
     Object.entries(result.data || {}).forEach(([name, value]) => {
-      if (name !== "dictado_original") setField(name, value);
+      if (name === "dictado_original") return;
+      if (name.endsWith("_periodo")) {
+        if (!appliedAmounts.has(name.slice(0,-8))) return;
+        const el=form.elements.namedItem(name); if(el){el.value=value;el.dispatchEvent(new Event("change",{bubbles:true}));} return;
+      }
+      const el=form.elements.namedItem(name);
+      if(el && (!String(el.value||"").trim() || overwrite.checked)) appliedAmounts.add(name);
+      setField(name, value);
     });
 
     (result.family_members || []).forEach((member) => {
-      if (typeof addFamily === "function") addFamily(member);
+      if (typeof addFamily === "function") addUnique(familyBody, member, ["nombre","parentesco"], addFamily);
     });
 
     (result.income_rows || []).forEach((income) => {
-      if (typeof addIncome === "function") addIncome(income);
+      if (typeof addIncome === "function") addUnique(incomeBody, income, ["integrante"], addIncome);
     });
 
     (result.extra_expenses || []).forEach((item) => {
-      if (typeof addExtraExpense === "function") addExtraExpense(item);
+      if (typeof addExtraExpense === "function") addUnique(extraBody, item, ["concepto"], addExtraExpense);
     });
 
+    const explicitTotal=form.elements.namedItem('total_ingresos');
+    if((result.income_rows||[]).length && explicitTotal && String(explicitTotal.value).trim()){
+      const msg=document.createElement('p');msg.textContent='Hay un total de ingresos manual. Tiene prioridad sobre las filas; revise si debe retirarlo.';warningsBox.append(msg);
+    }
     if (typeof updateFamilyMeta === "function") updateFamilyMeta();
     if (typeof schedule === "function") schedule();
 
-    const detected = result.detected || [];
-    detectedBox.innerHTML = detected.length
-      ? "<strong>Detectado:</strong><ul>" +
-        detected.map((x) => "<li>" + String(x) + "</li>").join("") +
-        "</ul>"
-      : "<strong>No se detectaron campos estructurados.</strong>";
-
-    const warnings = result.warnings || [];
-    warningsBox.innerHTML = warnings.length
-      ? "<strong>Revise:</strong><ul>" +
-        warnings.map((x) => "<li>" + String(x) + "</li>").join("") +
-        "</ul>"
-      : "";
-
-    status.textContent =
-      "Dictado interpretado. Revise los campos antes de guardar.";
+    status.textContent = "Datos aplicados. Revise filas, importes y avisos; los campos no detectados se conservaron.";
   }
+
+  confirmButton.addEventListener("click", () => {
+    if (!pendingResult || textarea.value.trim() !== pendingText) {
+      status.textContent="La transcripción cambió. Interprete nuevamente."; confirmButton.disabled=true; return;
+    }
+    applyResult(pendingResult); pendingResult=null; confirmButton.disabled=true;
+  });
+  textarea.addEventListener("input",()=>{pendingResult=null;confirmButton.disabled=true;});
 
   async function interpret() {
     const text = textarea.value.trim();
@@ -291,6 +350,7 @@
       return;
     }
 
+    pendingResult=null; confirmButton.disabled=true;
     parseButton.disabled = true;
     status.textContent = "Interpretando dictado...";
 
@@ -307,7 +367,7 @@
         throw new Error(result.error || "dictation-error");
       }
 
-      applyResult(result);
+      pendingResult=result; pendingText=text; previewResult(result);
     } catch (error) {
       status.textContent =
         "No se pudo interpretar el dictado. La transcripción no se perdió.";
@@ -396,6 +456,7 @@
         }
 
         if (keepListening && !fatalError) {
+          baseText=textarea.value.trim();
           status.textContent =
             "La sesión de voz se reinició automáticamente. Continúe hablando.";
           restartRecognition();
