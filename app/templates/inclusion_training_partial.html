@@ -1,0 +1,23 @@
+<!-- PS50_LIVE_MATCHER -->
+<div class="inc-train" id="inc-train">
+
+
+<label class="inc-option"><input type="checkbox" id="inc-auto"> Escritura automática</label>
+<small>Retira la mano entre letras.</small>
+<p class="inc-note inc-training-message" id="inc-train-result" role="status">Activa la cámara.</p>
+<button class="btn" type="button" id="inc-train-accept" disabled>Aceptar letra sugerida</button>
+<details class="inc-advanced"><summary>Opciones avanzadas: enseñar letras</summary>
+<p>Con tu docente, guarda cinco ejemplos diferentes de cada letra. Retira la mano entre intentos.</p>
+<label for="inc-train-letter">Letra del ejemplo</label><select id="inc-train-letter">{% for letter in 'ABCDEFGHILMNOPRSTUVWY' %}<option>{{ letter }}</option>{% endfor %}</select>
+<div class="inc-actions"><button class="btn btn-primary" type="button" id="inc-train-sample" disabled>Guardar ejemplo</button><button class="btn" type="button" id="inc-train-clear">Borrar ejemplos de esta sesión</button></div>
+<p id="inc-train-count" role="status">0 ejemplos. Se requieren al menos 5 de cada una de dos letras diferentes.</p>
+<p><small>Los ejemplos no son fotos. Guárdalos solo en un equipo autorizado y evita usar datos de alumnos.</small></p>
+<div class="inc-actions"><button class="btn" type="button" id="inc-train-save">Guardar ejemplos en este navegador</button><button class="btn" type="button" id="inc-train-load">Cargar ejemplos guardados</button><button class="btn" type="button" id="inc-train-delete">Eliminar ejemplos guardados</button></div>
+<p id="inc-storage-status" role="status"></p>
+</details>
+<!-- PS51_EVAL -->
+<details class="inc-advanced"><summary>Autoexamen con muestras nuevas</summary><p>Haz una letra que ya hayas enseñado, pero con una configuración nueva. Selecciona la respuesta esperada y pulsa Evaluar. El resultado no se incorpora al entrenamiento ni al expediente.</p>
+<div class="inc-test-row"><label for="inc-eval-letter">Letra esperada<select id="inc-eval-letter">{% for letter in 'ABCDEFGHILMNOPRSTUVWY' %}<option>{{ letter }}</option>{% endfor %}</select></label><button class="btn" type="button" id="inc-eval-run" disabled>Evaluar muestra nueva</button><button class="btn" type="button" id="inc-eval-reset">Reiniciar examen</button></div>
+<p id="inc-eval-result" class="inc-note" role="status">Todavía no hay evaluaciones.</p><small>Este ejercicio mide coincidencia con tus ejemplos, no dominio de LSM. Un docente debe validar las señas.</small></details>
+</div>
+<script type="module" src="{{ url_for('static',filename='js/inclusion_training.js') }}"></script>

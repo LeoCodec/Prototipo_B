@@ -56,4 +56,7 @@ def create_app():
     from app.routes.institutional_forms import institutional_bp
     app.register_blueprint(institutional_bp)
 
+    from app.routes.inclusion import inclusion_bp
+    app.register_blueprint(inclusion_bp)
+
     return app

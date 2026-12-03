@@ -23,8 +23,14 @@
     <link rel="apple-touch-icon"
           href="{{ url_for('static', filename='img/ippliap-mark.png') }}">
 
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/inclusion.css') }}">
+    <script defer src="{{ url_for('static', filename='js/inclusion_accessibility.js') }}"></script>
+<!-- PS49_UI -->
+<link rel="stylesheet" href="{{ url_for('static',filename='css/ippliap_ui.css') }}">
+<script defer src="{{ url_for('static',filename='js/ippliap_ui.js') }}"></script>
 </head>
 <body>
+<a class="inc-skip" href="#inc-main">Saltar al contenido</a>
 
 <div class="app-layout">
 
@@ -67,6 +73,9 @@
                 <i class="bi bi-bar-chart-line"></i><span>Reportes</span>
             </a>
 
+            <div class="side-section-label">INCLUSIÓN</div>
+            <a href="{{ url_for('inclusion.lsm') }}" class="side-link"><i class="bi bi-hand-index" aria-hidden="true"></i><span>Aprender LSM</span></a>
+            <a href="{{ url_for('inclusion.accessibility') }}" class="side-link"><i class="bi bi-universal-access" aria-hidden="true"></i><span>Accesibilidad</span></a>
         </nav>
 
         <div class="side-info">
@@ -100,7 +109,9 @@
                 <strong>{% block page_name %}Estudio Socioeconómico{% endblock %}</strong>
             </div>
 
-            <span class="pilot-chip">
+            <div class="inc-mobile-links" aria-label="Inclusión"><a href="{{ url_for('inclusion.lsm') }}">Aprender LSM</a><a href="{{ url_for('inclusion.accessibility') }}">Accesibilidad</a></div>
+            <details class="ip-mobile-nav" id="ip-mobile-nav"><summary><i class="bi bi-list" aria-hidden="true"></i> Menú</summary><nav aria-label="Navegación principal móvil"><a href="/">Inicio</a><a href="{{ url_for('institutional.index') }}#nuevo">Nuevo estudio</a><a href="{{ url_for('institutional.index') }}">Casos y reportes</a><a href="{{ url_for('inclusion.lsm') }}">Aprender LSM</a><a href="{{ url_for('inclusion.accessibility') }}">Accesibilidad</a></nav></details>
+<span class="pilot-chip">
                 <span class="pilot-dot"></span>
                 Sistema activo
             </span>
@@ -108,7 +119,7 @@
         </header>
 
 
-        <main class="page-shell">
+        <main class="page-shell" id="inc-main" tabindex="-1">
 
             {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}

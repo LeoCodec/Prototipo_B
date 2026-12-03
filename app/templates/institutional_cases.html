@@ -3,7 +3,17 @@
 {% endblock %}{% block page_name %}Estudios socioecon&oacute;micos{% endblock %}
 {% block content %}
 <section class="page-title-card"><div><span class="eyebrow">GESTI&Oacute;N INSTITUCIONAL</span><h1>Estudios socioecon&oacute;micos</h1><p>Capture cada expediente manualmente, revise la cuota de referencia y genere Word o Excel.</p></div></section>
-<section class="section" id="nuevo"><article class="review-card"><span class="eyebrow">NUEVO ESTUDIO</span><h2>Crear expediente</h2><form method="POST" action="{{ url_for('institutional.new_case') }}" class="manual-new-form"><label>Nombre o identificador inicial<input name="student_name" placeholder="Ej. Mateo R&iacute;os" required></label><button class="btn" type="button" id="caseVoiceStart">Dictar nombre</button><button class="btn btn-primary" type="submit">Crear formulario</button></form><small id="caseVoiceStatus" class="muted">También puede escribir el nombre manualmente.</small></article></section>
+<section class="section" id="nuevo"><article class="review-card"><span class="eyebrow">NUEVO ESTUDIO</span><h2>Crear expediente</h2>
+<!-- PS48_CAPTURE -->
+<link rel="stylesheet" href="{{ url_for('static',filename='css/inclusion_capture.css') }}">
+<div class="inc-mode" role="group" aria-label="Método de captura">
+<button type="button" class="btn" data-inc-mode="voice" aria-pressed="true">Voz</button>
+<button type="button" class="btn" data-inc-mode="lsm" aria-pressed="false">Señas LSM (experimental)</button>
+<button type="button" class="btn" data-inc-mode="text" aria-pressed="false">Texto</button>
+</div>
+{% include 'inclusion_lsm_panel.html' %}
+<script defer src="{{ url_for('static',filename='js/inclusion_capture.js') }}"></script>
+<form method="POST" action="{{ url_for('institutional.new_case') }}" class="manual-new-form"><label>Nombre o identificador inicial<input name="student_name" placeholder="Ej. Mateo R&iacute;os" required></label><button class="btn" type="button" id="caseVoiceStart">Dictar nombre</button><button class="btn btn-primary" type="submit">Crear formulario</button></form><small id="caseVoiceStatus" class="muted">También puede escribir el nombre manualmente.</small></article></section>
 <section class="section"><form method="POST" action="{{ url_for('institutional.bulk_excel') }}"><div class="section-heading"><div><span class="eyebrow">EXPEDIENTES</span><h2>Casos registrados</h2></div><button class="btn btn-primary" type="submit">Excel de seleccionados</button></div><div class="study-grid">
 {% for study in studies %}<article class="study-card"><label class="select-case"><input type="checkbox" name="study_ids" value="{{ study.id }}"> Seleccionar</label><span class="folio">{{ study.folio }}</span><h3>{{ study.student_name }}</h3><p>{{ study.status }}</p><div class="study-actions"><a class="btn btn-primary" href="{{ url_for('institutional.form', study_id=study.id) }}">Abrir formulario</a><a class="btn" href="{{ url_for('institutional.preview', study_id=study.id) }}">Vista previa</a><a class="btn" href="{{ url_for('institutional.word', study_id=study.id) }}">Word</a><a class="btn" href="{{ url_for('institutional.excel', study_id=study.id) }}">Excel</a></div><button class="btn btn-danger"
         type="submit"

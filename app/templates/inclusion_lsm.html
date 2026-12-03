@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Aprender LSM{% endblock %}
+{% block page_name %}IPPLIAP Señas{% endblock %}
+{% block content %}
+<section class="inc-card">
+  <span class="eyebrow">Inclusión · aprendizaje autónomo</span>
+  <h1>Aprender Lengua de Señas Mexicana</h1>
+  <p>Practica a tu ritmo, con el apoyo de tus docentes.</p>
+  <div class="inc-grid">
+    <a class="inc-tile" href="#abecedario"><strong>01 · Abecedario</strong><span>Consulta el material y practica letras.</span></a>
+    <a class="inc-tile" href="#nombre"><strong>02 · Mi nombre</strong><span>Practica el deletreo de tu nombre.</span></a>
+    <a class="inc-tile" href="#presentacion"><strong>03 · Mi presentación</strong><span>Prepara una presentación para practicar con tu docente.</span></a>
+    <a class="inc-tile" href="#camara"><strong>04 · Cámara de práctica</strong><span>Explora el seguimiento visual de manos.</span></a>
+  </div>
+</section>
+<section class="inc-card" id="abecedario"><h2>Practica el abecedario</h2>
+<div class="inc-guided-workspace"><div class="inc-guided-top"><div class="inc-reference"><img id="lsm-letter-image" src="{{ url_for('static',filename='img/lsm/A.webp') }}" data-base="{{ url_for('static',filename='img/lsm/') }}" alt="Referencia de la letra A"><div id="lsm-motion" hidden><svg viewBox="0 0 100 70" aria-hidden="true"><path id="lsm-motion-path" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle id="lsm-motion-dot" r="5" fill="currentColor"/></svg><button class="btn" type="button" id="lsm-motion-play">Ver movimiento</button><small>Guía de trayectoria del cartel, no video de la seña.</small></div></div><div><span class="eyebrow">LETRA ACTUAL</span><div class="inc-letter" id="lsm-letter" aria-live="polite">A</div><div class="inc-actions"><button class="btn" type="button" id="lsm-prev">Anterior</button><button class="btn btn-primary" type="button" id="lsm-next">Siguiente</button></div><p id="lsm-letter-status" role="status"></p><button class="btn" type="button" id="lsm-done">Marcar como practicada</button><p id="lsm-progress" role="status"></p></div></div>
+<div id="camara"><h3>Prueba frente a la cámara</h3>{% include 'inclusion_camera_partial.html' %}<div id="lsm-guided-feedback" class="inc-guided-feedback" role="status">Activa la cámara para comparar.</div></div></div>
+<details class="inc-poster"><summary>Ver abecedario completo</summary><figure class="inc-figure"><img src="{{ url_for('static',filename='img/lsm_abecedario.webp') }}" loading="lazy" alt="Cartel de referencia de letras A a Z"><figcaption>Material atribuido a SEP / Aprende.mx, compartido por el desarrollador. Validar con docentes de LSM.</figcaption></figure></details>
+<link rel="stylesheet" href="{{ url_for('static',filename='css/inclusion_capture.css') }}">
+{% include 'inclusion_training_partial.html' %}<p id="inc-practice-letters" class="inc-note" aria-live="polite">Letras aceptadas: —</p><button class="btn" type="button" id="inc-practice-clear">Limpiar letras aceptadas</button><script type="module" src="{{ url_for('static',filename='js/inclusion_practice.js') }}"></script>
+</section>
+<section class="inc-card" id="nombre"><h2>Deletrea tu nombre</h2><label for="lsm-name">Nombre para practicar (no se guarda)</label><input id="lsm-name" maxlength="80" autocomplete="off" placeholder="Ej. Alex Rivera"><div id="lsm-name-letters" class="inc-letters" aria-label="Secuencia de letras"></div><p id="lsm-name-note" role="status"></p></section>
+<section class="inc-card" id="presentacion"><h2>Mi presentación personal</h2><p>Prepara tu presentación y practica su expresión en LSM con tu docente.</p>
+<label for="lsm-career">Carrera universitaria</label><select id="lsm-career">
+{% for career in ['Ingeniería en Sistemas Computacionales','Ingeniería de Software','Tecnologías de la Información','Administración de Empresas','Arquitectura','Ciencias de la Comunicación','Psicología','Trabajo Social','Pedagogía','Educación Especial','Diseño Gráfico','Contaduría','Derecho','Mercadotecnia','Enfermería','Nutrición','Medicina','Fisioterapia','Relaciones Internacionales','Otra carrera'] %}<option>{{ career }}</option>{% endfor %}</select>
+<label for="lsm-role">Actividad</label><select id="lsm-role"><option>prácticas profesionales</option><option>servicio social</option><option>voluntariado</option></select>
+<p class="inc-note" id="lsm-intro" aria-live="polite"></p><h3>Temas para practicar con tu docente</h3><ul><li>Saludos, despedidas y agradecimientos.</li><li>Números, edades y fechas.</li><li>Escuela, familia y profesiones.</li></ul><small>Más ejercicios próximamente, con apoyo de docentes.</small></section>
+
+<script defer src="{{ url_for('static',filename='js/inclusion_learning.js') }}"></script>
+{% endblock %}

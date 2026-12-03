@@ -6,7 +6,17 @@
 <section class="section" id="voiceIntake" data-dictation-url="{{ url_for('institutional.dictation', study_id=study.id) }}">
 <article class="review-card voice-card">
 <span class="eyebrow">CAPTURA ASISTIDA POR VOZ</span>
-<h2>Dictar el caso</h2>
+<h2>Captura asistida accesible</h2>
+<!-- PS48_CAPTURE -->
+<link rel="stylesheet" href="{{ url_for('static',filename='css/inclusion_capture.css') }}">
+<div class="inc-mode" role="group" aria-label="Método de captura">
+<button type="button" class="btn" data-inc-mode="voice" aria-pressed="true">Voz</button>
+<button type="button" class="btn" data-inc-mode="lsm" aria-pressed="false">Señas LSM (experimental)</button>
+<button type="button" class="btn" data-inc-mode="text" aria-pressed="false">Texto</button>
+</div>
+{% include 'inclusion_lsm_panel.html' %}
+<script defer src="{{ url_for('static',filename='js/inclusion_capture.js') }}"></script>
+
 <p>Describa el caso con sus propias palabras. Después revise la transcripción y pulse <strong>Interpretar y revisar</strong>.</p>
 <div class="voice-actions">
 <button class="btn btn-primary" type="button" id="voiceStart">Dictar caso</button>
