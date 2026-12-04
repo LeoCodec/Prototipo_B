@@ -193,6 +193,18 @@ def _context_flags(data,calc,extras):
 
     return flags
 
+def _reference_scholarship(max_fee, reference_fee, income):
+    # PS67: desglose orientativo de beca
+    from math import isfinite
+    if not all(isfinite(v) for v in (max_fee, reference_fee, income)) or max_fee <= 0 or income <= 0:
+        return {"reference_scholarship_pct": None, "reference_payment_pct": None, "reference_discount": None}
+    payable = min(max(reference_fee, 0.0), max_fee)
+    discount = max_fee - payable
+    return {"reference_scholarship_pct": round(100 * discount / max_fee, 2),
+            "reference_payment_pct": round(100 * payable / max_fee, 2),
+            "reference_discount": round(discount, 2)}
+
+
 def calculate_reference(data,family_members=None,income_rows=None,extra_expenses=None):
     family_members=family_members or []
     income_rows=income_rows or []
@@ -235,7 +247,15 @@ def calculate_reference(data,family_members=None,income_rows=None,extra_expenses
     dpc=available/n
     burden=(expenses/income*100.0) if income>0 else 0.0
 
-    max_fee=max(_number(os.getenv("MAX_REFERENCE_FEE","4500"),4500.0),0.0)
+    # PS66: límite explícito por expediente, independiente del dictado.
+    from math import isfinite
+    max_fee=_number(data.get("colegiatura_maxima"),None)
+    if max_fee is None or not isfinite(max_fee) or max_fee <= 0:
+        max_fee=1600.0
+    max_fee=round(max_fee,2)
+    if max_fee <= 0:
+        max_fee=1600.0
+    data["colegiatura_maxima"]=max_fee
     income_ratio=max(_number(os.getenv("FEE_INCOME_RATIO","0.08"),0.08),0.0)
     disposable_ratio=max(_number(os.getenv("FEE_DISPOSABLE_RATIO","0.20"),0.20),0.0)
 
@@ -301,6 +321,7 @@ def calculate_reference(data,family_members=None,income_rows=None,extra_expenses
         "explanation":explanation
     }
 
+    calc.update(_reference_scholarship(max_fee, ref, income))
     calc["context_flags"]=_context_flags(data,calc,extras)
 
     return calc

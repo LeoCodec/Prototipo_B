@@ -7,15 +7,7 @@
 <article class="review-card voice-card">
 <span class="eyebrow">CAPTURA ASISTIDA POR VOZ</span>
 <h2>Captura asistida accesible</h2>
-<!-- PS48_CAPTURE -->
-<link rel="stylesheet" href="{{ url_for('static',filename='css/inclusion_capture.css') }}">
-<div class="inc-mode" role="group" aria-label="Método de captura">
-<button type="button" class="btn" data-inc-mode="voice" aria-pressed="true">Voz</button>
-<button type="button" class="btn" data-inc-mode="lsm" aria-pressed="false">Señas LSM (experimental)</button>
-<button type="button" class="btn" data-inc-mode="text" aria-pressed="false">Texto</button>
-</div>
-{% include 'inclusion_lsm_panel.html' %}
-<script defer src="{{ url_for('static',filename='js/inclusion_capture.js') }}"></script>
+
 
 <p>Describa el caso con sus propias palabras. Después revise la transcripción y pulse <strong>Interpretar y revisar</strong>.</p>
 <div class="voice-actions">
@@ -95,7 +87,20 @@ Estas notas son descriptivas. No clasifican a la familia ni modifican por sí so
 
 </article></section>
 </form>
-<section class="section"><article class="review-card preview-panel"><div><span class="eyebrow">C&Aacute;LCULO</span><h2>Vista previa de la cuota</h2><p id="explanation">Capture ingresos y gastos para obtener la referencia.</p></div><div class="metric-grid"><div><small>Ingreso</small><strong id="mIncome">$0.00 MXN</strong></div><div><small>Gasto mensual</small><strong id="mExpense">$0.00 MXN</strong></div><div><small>Disponible</small><strong id="mAvailable">$0.00 MXN</strong></div><div><small>Carga de gasto</small><strong id="mBurden">0.00%</strong></div><div class="reference"><small>Cuota de referencia</small><strong id="mReference">$0.00 MXN</strong></div></div><div class="bottom-actions"><button class="btn btn-primary" type="button" id="generatePreview">Guardar y calcular</button><a class="btn" href="{{ url_for('institutional.preview', study_id=study.id) }}">Vista previa completa</a><a class="btn" href="{{ url_for('institutional.word', study_id=study.id) }}">Word</a><a class="btn" href="{{ url_for('institutional.excel', study_id=study.id) }}">Excel</a></div></article></section>
+<section class="section"><article class="review-card preview-panel"><div><span class="eyebrow">C&Aacute;LCULO</span><h2>Vista previa de la cuota</h2><p id="explanation">Capture ingresos y gastos para obtener la referencia.</p></div><!-- PS66: colegiatura máxima -->
+<div class="form-grid" style="margin:14px 0">
+<label for="maxTuition">Colegiatura mensual máxima (100%) · MXN
+<input id="maxTuition" name="colegiatura_maxima" form="studyForm" type="number" min="0.01" step="0.01" required value="1600" aria-describedby="maxTuitionHelp">
+<small id="maxTuitionHelp" class="muted">Importe institucional vigente para este expediente. La cuota de referencia nunca superará este límite. Modifique solo con autorización institucional.</small></label>
+</div><div class="metric-grid"><div><small>Ingreso</small><strong id="mIncome">$0.00 MXN</strong></div><div><small>Gasto mensual</small><strong id="mExpense">$0.00 MXN</strong></div><div><small>Disponible</small><strong id="mAvailable">$0.00 MXN</strong></div><div><small>Carga de gasto</small><strong id="mBurden">0.00%</strong></div><div class="reference"><small>Cuota de referencia</small><strong id="mReference">$0.00 MXN</strong></div></div><!-- PS67: desglose orientativo -->
+<div class="context-review" id="referenceScholarship" aria-live="polite">
+<strong>Desglose de la beca de referencia</strong>
+<div class="form-grid" style="margin-top:12px">
+<div><small>Beca sugerida</small><br><strong id="mSuggestedScholarship">Pendiente</strong></div>
+<div><small>Porcentaje de colegiatura a pagar</small><br><strong id="mPaymentPct">Pendiente</strong></div>
+<div><small>Descuento mensual sugerido</small><br><strong id="mSuggestedDiscount">Pendiente</strong></div>
+</div><p class="muted">Estimación derivada de la cuota de referencia. No modifica la beca actual ni autoriza una beca nueva.</p>
+</div><div class="bottom-actions"><button class="btn btn-primary" type="button" id="generatePreview">Guardar y calcular</button><a class="btn" href="{{ url_for('institutional.preview', study_id=study.id) }}">Vista previa completa</a><a class="btn" href="{{ url_for('institutional.word', study_id=study.id) }}">Word</a><a class="btn" href="{{ url_for('institutional.excel', study_id=study.id) }}">Excel</a></div></article></section>
 <style>.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.form-grid label,.full-label{display:flex;flex-direction:column;gap:7px;font-weight:700}.full-label{margin-top:14px}.table-wrap{overflow:auto}.entry-table{width:100%;border-collapse:collapse;margin:10px 0}.entry-table th,.entry-table td{border:1px solid #d8dfd2;padding:7px}.entry-table input{min-width:110px}.wide{min-width:900px}.map-card{margin-top:18px;border:1px solid #d8dfd2;border-radius:16px;padding:16px;display:grid;grid-template-columns:1fr 360px;gap:20px;align-items:center}.map-card img{width:100%;border-radius:12px}.metric-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:18px 0}.metric-grid>div{padding:14px;border:1px solid #d8dfd2;border-radius:12px;display:flex;flex-direction:column;gap:5px}.metric-grid .reference{background:#edf6df;border-color:#77a836}.muted{opacity:.75}
 .responsible-summary{
 display:inline-flex;
@@ -195,7 +200,15 @@ members.filter(x=>x.responsable).length
 }
 function collect(){const data={};new FormData(form).forEach((v,k)=>data[k]=v);return {data,family_members:rows(familyBody),income_rows:rows(incomeBody),extra_expenses:rows(extraBody)}}
 function money(v){return new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN'}).format(Number(v||0))+' MXN'}
-function render(c={},maps='',staticUrl=''){document.getElementById('mIncome').textContent=money(c.total_income);document.getElementById('mExpense').textContent=money(c.total_expenses);document.getElementById('mAvailable').textContent=money(c.available);document.getElementById('mBurden').textContent=Number(c.expense_burden_pct||0).toFixed(2)+'%';document.getElementById('mReference').textContent=money(c.reference_fee);document.getElementById('explanation').textContent=c.explanation||'';const l=document.getElementById('mapsLink');if(maps){l.href=maps;l.style.opacity='1';l.style.pointerEvents='auto'}else{l.removeAttribute('href');l.style.opacity='.45';l.style.pointerEvents='none'}const img=document.getElementById('mapsPreview');if(staticUrl){img.src=staticUrl;img.hidden=false}else{img.hidden=true;img.removeAttribute('src')}
+// PS67: mostrar exclusivamente el resultado calculado por el servidor.
+function renderReferenceScholarship(c={}){
+ const known=c.reference_scholarship_pct!=null && c.reference_payment_pct!=null && c.reference_discount!=null && Number(c.max_reference_fee)===Number(document.getElementById('maxTuition').value);
+ const pct=v=>Number(v).toLocaleString('es-MX',{maximumFractionDigits:2})+'%';
+ document.getElementById('mSuggestedScholarship').textContent=known?pct(c.reference_scholarship_pct):'Pendiente de calcular';
+ document.getElementById('mPaymentPct').textContent=known?pct(c.reference_payment_pct):'Pendiente';
+ document.getElementById('mSuggestedDiscount').textContent=known?money(c.reference_discount):'Pendiente';
+}
+function render(c={},maps='',staticUrl=''){renderReferenceScholarship(c);document.getElementById('mIncome').textContent=money(c.total_income);document.getElementById('mExpense').textContent=money(c.total_expenses);document.getElementById('mAvailable').textContent=money(c.available);document.getElementById('mBurden').textContent=Number(c.expense_burden_pct||0).toFixed(2)+'%';document.getElementById('mReference').textContent=money(c.reference_fee);document.getElementById('explanation').textContent=c.explanation||'';const l=document.getElementById('mapsLink');if(maps){l.href=maps;l.style.opacity='1';l.style.pointerEvents='auto'}else{l.removeAttribute('href');l.style.opacity='.45';l.style.pointerEvents='none'}const img=document.getElementById('mapsPreview');if(staticUrl){img.src=staticUrl;img.hidden=false}else{img.hidden=true;img.removeAttribute('src')}
 
 const flags=document.getElementById('contextFlags');
 const arr=Array.isArray(c.context_flags)?c.context_flags:[];
@@ -207,9 +220,22 @@ flags.innerHTML=arr.length
 document.getElementById('responsibleCount').textContent=
 Number(c.responsible_count||rows(familyBody).filter(x=>x.responsable).length)
 }
-async function save(){if(saving)return null;saving=true;state.textContent='Guardando...';try{const r=await fetch('{{ url_for("institutional.save",study_id=study.id) }}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(collect())});const j=await r.json();if(!r.ok||!j.ok)throw 0;state.textContent='Guardado';render(j.calculation,j.maps_url,j.maps_static_url);return j}catch(e){state.textContent='Error al guardar';return null}finally{saving=false}}
+async function save(){
+// PS66: validar colegiatura antes de guardar
+const tuition=document.getElementById('maxTuition');
+if(!tuition.checkValidity() || !Number.isFinite(Number(tuition.value)) || Number(tuition.value)<=0){state.textContent='Revise la colegiatura máxima';tuition.reportValidity();return null;}
+if(saving)return null;saving=true;state.textContent='Guardando...';try{const r=await fetch('{{ url_for("institutional.save",study_id=study.id) }}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(collect())});const j=await r.json();if(!r.ok||!j.ok)throw 0;state.textContent='Guardado';render(j.calculation,j.maps_url,j.maps_static_url);return j}catch(e){state.textContent='Error al guardar';return null}finally{saving=false}}
 function schedule(){clearTimeout(timer);state.textContent='Cambios pendientes';timer=setTimeout(save,900)}
 const d=initial.data||{};for(const el of form.elements){if(el.name&&d[el.name]!==undefined&&d[el.name]!==null)el.value=d[el.name]}(initial.family_members||[]).forEach(addFamily);if(!familyBody.children.length)addFamily();(initial.income_rows||[]).forEach(addIncome);if(!incomeBody.children.length)addIncome();(initial.extra_expenses||[]).forEach(addExtraExpense);updateFamilyMeta();render(initial.calculation||{},initial.maps_url||'',initial.maps_static_url||'');
+// PS66: campo externo asociado a studyForm; FormData lo incluye.
+const maxTuition=document.getElementById('maxTuition');
+if(!String(maxTuition.value).trim() || !maxTuition.checkValidity()) maxTuition.value='1600';
+if(initial.calculation && Object.keys(initial.calculation).length && Number(initial.calculation.max_reference_fee)!==Number(maxTuition.value)){
+ document.getElementById('mReference').textContent='Pendiente de recalcular';
+ document.getElementById('explanation').textContent='El límite vigente cambió. Pulse Guardar y calcular antes de exportar.';
+}
+maxTuition.addEventListener('input',()=>renderReferenceScholarship({}));
+maxTuition.addEventListener('change',()=>{if(maxTuition.checkValidity())schedule();else state.textContent='Revise la colegiatura máxima';});
 form.addEventListener('input',schedule);form.addEventListener('change',schedule);document.getElementById('addFamily').onclick=()=>{addFamily();schedule()};document.getElementById('addIncome').onclick=()=>{addIncome();schedule()};document.getElementById('addExtraExpense').onclick=()=>{addExtraExpense();schedule()};document.addEventListener('click',e=>{if(e.target.classList.contains('remove-row')){e.target.closest('tr').remove();updateFamilyMeta();schedule()}});familyBody.addEventListener('input',updateFamilyMeta);familyBody.addEventListener('change',updateFamilyMeta);document.getElementById('generatePreview').onclick=async()=>{const j=await save();if(j)document.querySelector('.preview-panel').scrollIntoView({behavior:'smooth',block:'center'})};
 </script>
 <script src="{{ url_for('static', filename='js/institutional_voice.js') }}"></script>

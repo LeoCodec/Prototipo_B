@@ -256,6 +256,98 @@
     items.forEach(value => { const li=document.createElement("li"); li.textContent=String(value); ul.append(li); });
     target.append(heading,ul);
   }
+  // PS64: revision de campos por seccion
+  // PS65: identity review
+  function similarIdentity(a,b) {
+    const x=norm(a).split(/\s+/).filter(Boolean), y=norm(b).split(/\s+/).filter(Boolean);
+    if(x.length<2||y.length<2)return false;
+    const short=x.length<=y.length?x:y, long=x.length<=y.length?y:x;
+    return short.length<long.length && short.every((v,i)=>v===long[i]);
+  }
+  function currentIdentityWarnings() {
+    const issues=[];
+    const names=rows(incomeBody).map(r=>r.integrante).filter(n=>norm(n));
+    names.forEach((n,i)=>names.slice(i+1).forEach(m=>{
+      if(norm(n)===norm(m)||similarIdentity(n,m))issues.push('Posible ingreso duplicado: '+n+' / '+m+'. Revise las filas y conserve solo las aportaciones reales.');
+    }));
+    const fam=rows(familyBody).filter(r=>norm(r.nombre));
+    fam.forEach((r,i)=>fam.slice(i+1).forEach(t=>{
+      if(norm(r.parentesco)===norm(t.parentesco)&&(norm(r.nombre)===norm(t.nombre)||similarIdentity(r.nombre,t.nombre)))issues.push('Posible integrante duplicado: '+r.nombre+' / '+t.nombre+'. Revise la tabla.');
+    }));
+    return issues;
+  }
+  // PS68: recheck only unresolved fields, using the live form after confirmation.
+  let ps68ReviewState=null;
+  function showManualReview(result, currentOnly=false, recheckOnly=false) {
+    const groups = [
+      ['Solicitud y alumno', [['solicitud_tipo','Tipo de solicitud'],['turno','Turno'],['grado','Grado'],['fecha','Fecha de entrevista'],['nombre_alumno','Nombre del alumno'],['apellido_paterno_alumno','Apellido paterno'],['apellido_materno_alumno','Apellido materno'],['fecha_nacimiento','Fecha de nacimiento'],['edad','Edad'],['telefono','Teléfono'],['celular','Celular'],['calle','Calle'],['numero','Número'],['colonia','Colonia'],['codigo_postal','Código postal'],['estado','Estado']]],
+      ['Solicitante', [['solicitante_nombre','Nombre'],['solicitante_parentesco','Parentesco'],['solicitante_edad','Edad'],['solicitante_domicilio','Domicilio'],['solicitante_telefono','Teléfono'],['solicitante_celular','Celular'],['solicitante_escolaridad','Escolaridad'],['solicitante_ocupacion','Ocupación'],['solicitante_trabajo','Lugar de trabajo'],['solicitante_trabajo_telefono','Teléfono del trabajo'],['solicitante_correo','Correo'],['razon_apoyo','Motivo de apoyo']]],
+      ['Vivienda y movilidad', [['vivienda_tenencia','Tenencia'],['vivienda_tipo','Tipo de vivienda'],['habitaciones','Habitaciones'],['dormitorios','Dormitorios'],['espacios_vivienda','Espacios'],['paredes','Paredes'],['techos','Techos'],['pisos','Pisos'],['servicios_vivienda','Servicios'],['bienes_hogar','Bienes'],['zona','Zona'],['comunidad','Comunidad'],['transporte','Transporte'],['transporte_modelo','Modelo'],['transporte_anio','Año'],['referencias','Referencias'],['maps_query','Dirección para Maps']]],
+      ['Situación económica', [['total_ingresos','Total manual (alternativo a filas)'],['beca_actual_pct','Beca actual']]],
+      ['Gastos familiares', [['predial_anual','Predial'],['gastos_anuales','Otros gastos anuales'],['vacaciones_anual','Vacaciones'],['renta','Renta'],['luz','Luz'],['agua','Agua'],['telefono_gasto','Teléfono / internet'],['gas','Gas'],['alimentos','Alimentos'],['automovil','Automóvil'],['pasajes','Pasajes'],['colegiaturas','Colegiaturas'],['vestido','Vestido'],['medico_medicinas','Médico y medicinas'],['muebles_hogar','Muebles'],['creditos_personales','Créditos'],['otros_gastos','Otros gastos']]],
+      ['Salud y contexto', [['servicio_medico','Servicio médico'],['enfermedades_cronicas','Enfermedades crónicas'],['tiempo_libre','Tiempo libre'],['observaciones','Observaciones'],['contexto_sociofamiliar','Contexto sociofamiliar']]]
+    ];
+    const has=v=>v!==undefined&&v!==null&&String(v).trim()!=='';
+    const actualForm=document.getElementById('studyForm');
+    const field=k=>actualForm?.elements.namedItem(k);
+    const actualRows=body=>[...body.querySelectorAll('tr')].map(tr=>Object.fromEntries([...tr.querySelectorAll('[data-k]')].map(el=>[el.dataset.k,el.type==='checkbox'?el.checked:el.value])));
+    if (!recheckOnly) ps68ReviewState={result:result||{}, applied:currentOnly, keys:null};
+    const review=ps68ReviewState;
+    if(!review||!actualForm)return;
+    const proposed=review.result.data||{};
+    const live=review.applied;
+    const scope=recheckOnly?review.keys:null;
+    const next=new Set();
+    const family=actualRows(familyBody).filter(r=>has(r.nombre));
+    const incomes=actualRows(incomeBody).filter(r=>has(r.integrante)&&(has(r.ingreso_mensual)||has(r.aportacion_mensual)));
+    const proposedFamily=review.result.family_members||[];
+    const proposedIncome=review.result.income_rows||[];
+    const oldPanel=warningsBox.querySelector('[data-ps65-review]');if(oldPanel)oldPanel.remove();
+    const panel=document.createElement('details');panel.dataset.ps65Review='true';panel.open=true;panel.style.marginTop='12px';
+    const summary=document.createElement('summary');panel.append(summary);
+    const info=document.createElement('p');info.textContent=live?'Revise los campos pendientes del formulario actual. Los datos ya completados se retiran de esta lista. Los campos opcionales pueden quedar vacíos.':'Revise la propuesta antes de confirmar. Los campos propuestos aún no se han guardado.';panel.append(info);
+    function button(label,fn){const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=label;b.addEventListener('click',fn);return b;}
+    panel.append(button('Revisar o volver a dictar',()=>{textarea.scrollIntoView({block:'center'});textarea.focus();}));
+    panel.append(button('Volver a verificar campos',()=>showManualReview(review.result,review.applied,true)));
+    function add(list,id,message,target){
+      if(scope&&!scope.has(id))return;
+      next.add(id);const li=document.createElement('li');li.textContent=message+' ';
+      if(target)li.append(button('Ir al campo',()=>{target.scrollIntoView({block:'center'});target.focus();}));
+      list.append(li);
+    }
+    for(const [group,fields] of groups){
+      const list=document.createElement('ul');
+      for(const [key,label] of fields){
+        if(scope&&!scope.has(key))continue;
+        const el=field(key);if(!el||!('value' in el))continue;
+        if(key==='total_ingresos'&&(incomes.length||(!live&&proposedIncome.length)))continue;
+        const v=proposed[key], filled=has(el.value)&&(!el.checkValidity||el.checkValidity());
+        if(live){if(!filled)add(list,key,label+': pendiente en el formulario; complete si corresponde.',el);continue;}
+        if(!has(v)){if(!filled)add(list,key,label+': sin propuesta; complete si corresponde.',el);continue;}
+        const clone=el.cloneNode(true);clone.value=String(v);
+        if(!has(clone.value)||(clone.checkValidity&&!clone.checkValidity()))add(list,key,label+': formato no compatible; revise.',el);
+        else if(filled&&norm(el.value)!==norm(v))add(list,key,label+': propuesta distinta del valor actual; confirme o corrija.',el);
+      }
+      if(list.children.length){const h=document.createElement('h4');h.textContent=group;panel.append(h,list);}
+    }
+    const list=document.createElement('ul');
+    const activeFamily=live?family:proposedFamily;
+    const activeIncome=live?incomes:proposedIncome;
+    if(!activeFamily.length)add(list,'family-empty','No hay integrantes; revise la tabla familiar.',familyBody.querySelector('input'));
+    if(!activeIncome.length&&!has(field('total_ingresos')?.value))add(list,'income-empty','No hay ingresos registrados; confirme aportaciones o total manual.',incomeBody.querySelector('input'));
+    const declared=(review.result.detected||[]).map(x=>String(x).match(/Integrantes declarados:\s*(\d+)/i)).find(Boolean);
+    if(declared&&activeFamily.length!==Number(declared[1]))add(list,'family-count','Integrantes declarados: '+declared[1]+'; registrados: '+activeFamily.length+'. Revise la lista.',familyBody.querySelector('input'));
+    for(const p of activeFamily){const id='family:'+norm(p.nombre)+':'+norm(p.parentesco);const missing=['nombre','parentesco','edad','ocupacion'].filter(k=>!has(p[k]));if(missing.length)add(list,id,(p.nombre||'Integrante')+': revise '+missing.join(', ')+'.',familyBody.querySelector('input'));}
+    if(live)for(const p of proposedFamily){if(!family.some(x=>norm(x.nombre)===norm(p.nombre)&&norm(x.parentesco)===norm(p.parentesco)))add(list,'unapplied-family:'+norm(p.nombre),'No se encontró la fila propuesta de '+p.nombre+'; confirme manualmente.',familyBody.querySelector('input'));}
+    if(live)for(const p of proposedIncome){if(!incomes.some(x=>norm(x.integrante)===norm(p.integrante)))add(list,'unapplied-income:'+norm(p.integrante),'No se encontró el ingreso propuesto de '+p.integrante+'; revise la tabla.',incomeBody.querySelector('input'));}
+    currentIdentityWarnings().forEach(message=>add(list,'identity:'+message,message,incomeBody.querySelector('input')));
+    if(list.children.length){const h=document.createElement('h4');h.textContent='Integrantes e ingresos';panel.append(h,list);}
+    review.keys=next;
+    summary.textContent='Correcciones manuales y campos por revisar ('+next.size+')';
+    if(!next.size){const p=document.createElement('p');p.textContent='No quedan pendientes en esta revisión. Confirme los datos y los importes antes de cerrar.';panel.append(p);}
+    warningsBox.append(panel);
+  }
+
   function previewResult(result) {
     const items = [...(result.detected || [])];
     const manualTotal=form.elements.namedItem('total_ingresos');
@@ -264,6 +356,7 @@
     (result.income_rows || []).forEach(x=>items.push(`Ingreso: ${x.integrante} / ${x.ingreso_mensual === "" || x.ingreso_mensual == null ? "no indicado" : x.ingreso_mensual}; aportación: ${x.aportacion_mensual === "" || x.aportacion_mensual == null ? "no indicada" : x.aportacion_mensual}`));
     showList(detectedBox,"Propuesta (todavía no aplicada):",items.length?items:["Sin datos estructurados"]);
     showList(warningsBox,"Revise:",result.warnings || []);
+    showManualReview(result);
     status.textContent="Revise la propuesta. Confirmar aplicará los datos y activará el guardado automático.";
     confirmButton.disabled=false;
   }
@@ -273,6 +366,11 @@
     const get = (tr,k)=>tr.querySelector(`[data-k="${k}"]`);
     const same = candidates.filter(tr=>keys.every(k=>norm(get(tr,k)?.value)===norm(item[k])));
     const report = message => { const p=document.createElement('p');p.textContent=message;warningsBox.append(p); };
+    // Do not append a shorter or longer variant of an existing name.
+    const nameKey=body===familyBody?'nombre':body===incomeBody?'integrante':null;
+    if(nameKey && candidates.some(tr=>similarIdentity(get(tr,nameKey)?.value,item[nameKey]))){
+      report('Posible identidad duplicada: '+item[nameKey]+'. Corrija la fila existente manualmente; no se agregó otra.');return false;
+    }
     if(same.length>1){report('Varias filas coinciden; revise manualmente: '+keys.map(k=>item[k]).join(' / '));return false;}
     if(same.length===1){
       const tr=same[0];
@@ -285,10 +383,13 @@
         if(overwrite.checked||!String(el.value).trim())el.value=val;
       });return true;
     }
-    // Do not create a second person based on an uncertain or changed name.
+    // PS63: mismo parentesco no significa misma persona.
     const roles = ['padre','madre','abuelo','abuela','hermano','hermana','tio','tia','tutor','tutora'];
-    if(body===familyBody && candidates.some(tr=>norm(get(tr,'parentesco')?.value)===norm(item.parentesco))){
-      report('Ya existe un integrante con ese parentesco. Revise el nombre antes de agregar otra fila: '+item.nombre);return false;
+    if(body===familyBody){
+      const name=norm(item.nombre);
+      if(!name || roles.includes(name) || candidates.some(tr=>norm(get(tr,'nombre')?.value)===name && norm(get(tr,'parentesco')?.value)!==norm(item.parentesco))){
+        report('Identidad ambigua; revise manualmente: '+item.nombre);return false;
+      }
     }
     if(body===incomeBody){
       const names=rows(familyBody).map(x=>norm(x.nombre));
@@ -330,6 +431,9 @@
     if (typeof updateFamilyMeta === "function") updateFamilyMeta();
     if (typeof schedule === "function") schedule();
 
+    const proposalHeading=detectedBox.querySelector('strong');
+    if(proposalHeading)proposalHeading.textContent='Datos propuestos (revise los valores aplicados en el formulario):';
+    showManualReview(result,true);
     status.textContent = "Datos aplicados. Revise filas, importes y avisos; los campos no detectados se conservaron.";
   }
 
