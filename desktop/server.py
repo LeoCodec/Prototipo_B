@@ -92,15 +92,6 @@ def main(argv=None):
     try:
         storage = configure_environment(args.data_dir)
         logger = lifecycle_logger(storage)
-        os.environ.setdefault("PILOT_USERNAME", "admin_prueba")
-        if not os.environ.get("PILOT_PASSWORD"):
-            if args.check:
-                raise ValueError("Configure PILOT_PASSWORD before --check")
-            if not sys.stdin.isatty():
-                raise ValueError("Test password required")
-            os.environ["PILOT_PASSWORD"] = getpass.getpass("Password temporal: ")
-        if len(os.environ["PILOT_PASSWORD"]) < 12 or not os.environ["PILOT_USERNAME"].strip():
-            raise ValueError("Usuario y password de prueba (minimo 12 caracteres) requeridos")
         from app import create_app
         app = create_app()
         validate_app(app, storage)

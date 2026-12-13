@@ -66,6 +66,9 @@ def create_app():
 
     from app.services.security_service import auth_bp, install_security
     app.register_blueprint(auth_bp)
+    if storage:
+        from app.services.authentication_service import install_authentication
+        install_authentication(app)
     install_security(app)
 
     from app.routes.institutional_forms import institutional_bp

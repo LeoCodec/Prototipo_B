@@ -1,0 +1,10 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IPPLIAP · Acceso seguro</title>
+<style>body{font:18px system-ui;background:#f1f4eb;color:#26371a;margin:24px}main{max-width:540px;margin:6vh auto;background:white;border:1px solid #dce2d7;border-radius:18px;padding:28px}label{display:block;margin:14px 0}input{display:block;width:100%;box-sizing:border-box;padding:12px;font:inherit;margin-top:5px}button{background:#36580c;color:white;padding:12px 20px;border:0;border-radius:8px;font:inherit;cursor:pointer}p{line-height:1.5}.error{color:#8b2020}</style>
+<main><p>IPPLIAP Desktop · Acceso institucional</p><h1>{{ 'Crear cuenta responsable' if mode=='setup' else 'Iniciar sesión' }}</h1>
+{% if message %}<p class="error" role="alert">{{ message }}</p>{% endif %}
+<form method="post"><input type="hidden" name="csrf_token" value="{{ desktop_csrf() }}">
+{% if mode=='setup' %}<p>Configure una cuenta personal. No hay contraseña predeterminada. Conserve la contraseña de forma segura.</p><label>Nombre completo<input name="full_name" required maxlength="100" autocomplete="name"></label>{% endif %}
+<label>Usuario<input name="username" required maxlength="40" autocomplete="username"></label>
+<label>Contraseña<input name="password" type="password" required maxlength="128" autocomplete="{{ 'new-password' if mode=='setup' else 'current-password' }}"></label>
+{% if mode=='setup' %}<p>Use una frase de al menos 15 caracteres.</p><label>Confirmar contraseña<input name="confirm" type="password" required maxlength="128" autocomplete="new-password"></label>{% endif %}
+<button type="submit">{{ 'Crear mi cuenta' if mode=='setup' else 'Ingresar' }}</button></form></main></html>

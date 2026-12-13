@@ -1,10 +1,12 @@
 from __future__ import annotations
 import os, secrets
-from flask import Blueprint,redirect,render_template,request,session,url_for,flash
+from flask import Blueprint,redirect,render_template,request,session,url_for,flash,current_app
 
 auth_bp=Blueprint("auth",__name__,url_prefix="/auth")
 
-def auth_enabled(): return os.getenv("PILOT_AUTH_ENABLED","0")=="1"
+def auth_enabled():
+    if current_app.config.get("IPPLIAP_DESKTOP_MODE"): return False
+    return os.getenv("PILOT_AUTH_ENABLED","0")=="1"
 
 @auth_bp.route("/login",methods=["GET","POST"])
 def login():
