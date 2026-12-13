@@ -9,6 +9,7 @@ import sys
 import webbrowser
 
 from desktop.storage import desktop_storage
+from desktop.maintenance import maintenance_lock
 
 HOST = "127.0.0.1"
 
@@ -91,17 +92,18 @@ def main(argv=None):
     logger = None
     try:
         storage = configure_environment(args.data_dir)
-        logger = lifecycle_logger(storage)
-        from app import create_app
-        app = create_app()
-        validate_app(app, storage)
-        if args.check:
-            print("[OK] Almacenamiento:", storage.root)
-            print("[OK] Base de datos:", storage.database)
-            print("[OK] Flask inicializado; servidor no iniciado")
+        with maintenance_lock(storage.root):
+            logger = lifecycle_logger(storage)
+            from app import create_app
+            app = create_app()
+            validate_app(app, storage)
+            if args.check:
+                print("[OK] Almacenamiento:", storage.root)
+                print("[OK] Base de datos:", storage.database)
+                print("[OK] Flask inicializado; servidor no iniciado")
+                return 0
+            run_server(app, args.port, logger, args.open_browser)
             return 0
-        run_server(app, args.port, logger, args.open_browser)
-        return 0
     except KeyboardInterrupt:
         return 0
     except Exception as exc:
