@@ -181,7 +181,10 @@ def install_authentication(app):
         # No LAN, proxy headers or external Host names until PS82.
         try: host=urlsplit(request.host_url).hostname
         except ValueError: abort(403)
-        if not loopback(request.remote_addr) or host not in {'localhost','127.0.0.1','::1'}: abort(403)
+        if current_app.config.get('IPPLIAP_LAN_MODE'):
+            if not request.environ.get('ippliap.trusted_lan') or not request.is_secure: abort(403)
+            if request.endpoint=='desktop_auth.setup': abort(403)
+        elif not loopback(request.remote_addr) or host not in {'localhost','127.0.0.1','::1'}: abort(403)
         if request.method not in {'GET','HEAD','OPTIONS'} and not origin_allowed(): abort(403)
         if request.endpoint=='static': return None
         g.desktop_user=session_user(session.get('desktop_sid'))
