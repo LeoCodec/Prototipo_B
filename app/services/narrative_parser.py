@@ -447,3 +447,22 @@ def interpret_dictation(text):
  if len(matches)==1 and matches[0].get('puesto'):put('solicitante_ocupacion',matches[0]['puesto'])
  return r
 
+# PS72B: recognize PALA only when it is explicitly requested.
+_ps72b_previous_interpret = interpret_dictation
+
+
+def interpret_dictation(text):
+    result = _ps72b_previous_interpret(text)
+    source = fold(str(text or ""))
+    pattern = (r"\b(?:solicita\s+(?:ingresar\s+)?(?:a\s+|al\s+)?"
+               r"|grado(?:\s+o\s+taller)?\s+que\s+solicita\s*(?:es\s+|:\s*)?"
+               r"|taller\s+que\s+solicita\s*(?:es\s+|:\s*)?)"
+               r"(?:el\s+)?(?:programa\s+|taller\s+(?:de\s+)?(?:apoyo\s+)?|"
+               r"talleres\s+de\s+apoyo\s+)?pala\b")
+    if re.search(pattern, source):
+        result["data"]["grado"] = "PALA"
+        result["detected"] = [item for item in result.get("detected", [])
+                              if not str(item).lower().startswith(("grado:", "grado o taller:"))]
+        result["detected"].append("Grado o taller: PALA")
+    return result
+

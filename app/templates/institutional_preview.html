@@ -13,6 +13,36 @@
 <p>Estimación orientativa. No modifica la beca actual ni constituye una autorización institucional.</p></article></section>
 <section class="section"><article class="review-card"><span class="eyebrow">FUNDAMENTO</span><h2>Lectura del c&aacute;lculo</h2><p>{{ c.get('explanation','') }}</p><p><strong>Cuota final autorizada:</strong> {% if c.get('final_fee') is not none %}$ {{ '%.2f'|format(c.get('final_fee')) }} MXN{% else %}Pendiente{% endif %}</p></article></section>
 {% if payload.get('maps_url') %}<section class="section"><article class="review-card"><span class="eyebrow">UBICACI&Oacute;N</span><h2>Referencia de Google Maps</h2><p>Esta referencia no confirma que el punto corresponda exactamente a la vivienda.</p><a class="btn" target="_blank" rel="noopener" href="{{ payload.get('maps_url') }}">Abrir en Google Maps</a>{% if payload.get('maps_static_url') %}<img src="{{ payload.get('maps_static_url') }}" alt="Mapa de referencia" style="display:block;max-width:640px;width:100%;margin-top:16px;border-radius:14px">{% endif %}</article></section>{% endif %}
+<!-- PS72B: cierre explicito, independiente de la autorización de cuota. -->
+<section class="section"><article class="review-card" id="ps72bClosePanel">
+<h2>Cierre del expediente</h2>
+<p>Estado: <strong id="ps72bStudyStatus">{{ study.status }}</strong></p>
+{% if map_attached %}
+<p>Captura de ubicación adjunta. Verifique que corresponde al domicilio.</p>
+<img src="{{ url_for('institutional.map_attachment', study_id=study.id) }}" alt="Captura de ubicación adjunta" style="display:block;max-width:100%;max-height:320px">
+{% else %}
+<p>Falta la captura de ubicación. Regrese al formulario para adjuntarla.</p>
+{% endif %}
+<p>Antes de cerrar, revise los datos y pulse Guardar y calcular en el formulario. El cierre no autoriza una beca. Si modifica el estudio o la captura, deberá cerrarlo nuevamente. Word y Excel siguen disponibles para revisión.</p>
+<button type="button" class="btn btn-primary" id="ps72bClose" data-url="{{ url_for('institutional.close_study', study_id=study.id) }}"{% if not map_attached or study.status == 'CERRADO' %} disabled{% endif %}>Cerrar expediente</button>
+<p id="ps72bCloseStatus" role="status" aria-live="polite"></p>
+</article></section>
+<script>
+(() => {
+ const button=document.getElementById('ps72bClose'), status=document.getElementById('ps72bCloseStatus');
+ button.addEventListener('click', async () => {
+  if(!confirm('¿Confirmar el cierre del expediente con los datos guardados?'))return;
+  button.disabled=true;
+  try {
+   const response=await fetch(button.dataset.url,{method:'POST',headers:{'X-Requested-With':'XMLHttpRequest'}});
+   const result=await response.json();
+   if(!response.ok||!result.ok)throw new Error(result.error||'No se pudo cerrar.');
+   document.getElementById('ps72bStudyStatus').textContent=result.status;
+   status.textContent='Expediente cerrado correctamente.';
+  } catch(error){status.textContent=error.message||'Error de conexión.';button.disabled=false;}
+ });
+})();
+</script>
 <section class="section"><article class="review-card"><div class="bottom-actions"><a class="btn btn-primary" href="{{ url_for('institutional.word',study_id=study.id) }}">Descargar Word</a><a class="btn btn-primary" href="{{ url_for('institutional.excel',study_id=study.id) }}">Descargar Excel</a><a class="btn" href="{{ url_for('institutional.index') }}">Volver a casos</a></div></article></section>
 <style>.metric-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}.metric-grid>div{padding:16px;border:1px solid #d8dfd2;border-radius:14px;display:flex;flex-direction:column;gap:6px}.reference{background:#edf6df;border-color:#77a836}@media(max-width:900px){.metric-grid{grid-template-columns:1fr 1fr}}@media(max-width:520px){.metric-grid{grid-template-columns:1fr}}</style>
 {% endblock %}

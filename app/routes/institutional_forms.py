@@ -1,6 +1,8 @@
 from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
+from functools import wraps
+from threading import RLock
 import shutil
 from app.services.map_attachment_service import attachment_path, save_attachment
 from flask import Blueprint,current_app,flash,jsonify,redirect,render_template,request,send_file,url_for
@@ -11,6 +13,25 @@ from app.services.institutional_export_service import build_bulk_excel,build_cas
 from app.services.voice_intake_service import interpret_dictation
 
 institutional_bp=Blueprint("institutional",__name__,url_prefix="/estudios")
+
+# PS72B: serialize institutional writes within the single Waitress process.
+# Cross-process concurrency and individual permissions are future steps.
+_ps72b_write_lock = RLock()
+
+
+def _ps72b_serial_write(fn):
+    @wraps(fn)
+    def wrapped(*args, **kwargs):
+        with _ps72b_write_lock:
+            return fn(*args, **kwargs)
+    return wrapped
+
+
+def _ps72b_reopen(study):
+    if study.status == "CERRADO":
+        study.status = "FORMULARIO"
+        db.session.commit()
+
 
 def _sync(study,p):
     d=p.get("data",{});c=p.get("calculation",{});parts=[d.get("nombre_alumno",""),d.get("apellido_paterno_alumno",""),d.get("apellido_materno_alumno","")];name=" ".join(str(x).strip() for x in parts if str(x or "").strip())
@@ -34,6 +55,7 @@ def form(study_id):
     s=Study.query.get_or_404(study_id);return render_template("institutional_form.html",study=s,payload=load_form(current_app.instance_path,study_id))
 
 @institutional_bp.post("/<int:study_id>/guardar")
+@_ps72b_serial_write
 def save(study_id):
     s=Study.query.get_or_404(study_id);p=save_form(current_app.instance_path,study_id,request.get_json(silent=True) or {});_sync(s,p);return jsonify(ok=True,updated_at=p.get("updated_at"),calculation=p.get("calculation",{}),maps_url=p.get("maps_url",""),maps_static_url=p.get("maps_static_url",""))
 
@@ -48,8 +70,9 @@ def dictation(study_id):
     return jsonify(ok=True,**result)
 
 @institutional_bp.route("/<int:study_id>/mapa-captura", methods=["GET","POST","DELETE"])
+@_ps72b_serial_write
 def map_attachment(study_id):
-    Study.query.get_or_404(study_id)
+    s=Study.query.get_or_404(study_id)
     path=attachment_path(current_app.instance_path,study_id)
     if request.method=="GET":
         if not path.is_file(): return "",404
@@ -59,16 +82,34 @@ def map_attachment(study_id):
     if request.headers.get("X-Requested-With")!="XMLHttpRequest": return jsonify(ok=False,error="Solicitud no válida"),403
     if request.method=="DELETE":
         path.unlink(missing_ok=True)
+        _ps72b_reopen(s)
         return jsonify(ok=True)
     try:
         save_attachment(path,request.files.get("image"))
     except ValueError as exc:
         return jsonify(ok=False,error=str(exc)),400
+    _ps72b_reopen(s)
     return jsonify(ok=True)
+
+@institutional_bp.post("/<int:study_id>/cerrar")
+@_ps72b_serial_write
+def close_study(study_id):
+    if request.headers.get("X-Requested-With") != "XMLHttpRequest":
+        return jsonify(ok=False, error="Solicitud no válida."), 403
+    s = Study.query.get_or_404(study_id)
+    p = load_form(current_app.instance_path, study_id)
+    if not p.get("updated_at") or not p.get("data"):
+        return jsonify(ok=False, error="Guarde y calcule el formulario antes de cerrar."), 409
+    if not attachment_path(current_app.instance_path, study_id).is_file():
+        return jsonify(ok=False, error="Adjunte la captura de ubicación antes de cerrar."), 409
+    s.status = "CERRADO"
+    db.session.commit()
+    return jsonify(ok=True, status=s.status)
+
 
 @institutional_bp.get("/<int:study_id>/preview")
 def preview(study_id):
-    s=Study.query.get_or_404(study_id);return render_template("institutional_preview.html",study=s,payload=load_form(current_app.instance_path,study_id))
+    s=Study.query.get_or_404(study_id);return render_template("institutional_preview.html",study=s,payload=load_form(current_app.instance_path,study_id),map_attached=attachment_path(current_app.instance_path,study_id).is_file())
 
 @institutional_bp.get("/<int:study_id>/excel")
 def excel(study_id):
@@ -88,6 +129,7 @@ def bulk_excel():
     studies=Study.query.filter(Study.id.in_(ids)).order_by(Study.id.asc()).all();f=build_bulk_excel(studies,current_app.instance_path);return send_file(f,as_attachment=True,download_name="IPPLIAP_Estudios_"+datetime.now().strftime("%Y%m%d_%H%M")+".xlsx",mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 @institutional_bp.post("/<int:study_id>/eliminar")
+@_ps72b_serial_write
 def delete(study_id):
     s=Study.query.get_or_404(study_id);delete_form(current_app.instance_path,study_id);attachment_path(current_app.instance_path,study_id).unlink(missing_ok=True)
     for p in (Path(current_app.instance_path)/"field_extractions"/f"study_{study_id}.json",Path(current_app.instance_path)/"analysis"/f"study_{study_id}.json"):
