@@ -77,6 +77,8 @@
             
             <a href="{{ url_for('inclusion.accessibility') }}" class="side-link"><i class="bi bi-universal-access" aria-hidden="true"></i><span>Accesibilidad</span></a>
             {% if config.get('IPPLIAP_DESKTOP_MODE') and g.desktop_user %}
+            {% if g.desktop_user.role=='responsable' %}<a class="side-link" href="{{url_for('desktop_admin.index')}}">Administrar usuarios</a>{% endif %}
+            <a class="side-link" href="{{url_for('desktop_admin.password')}}">Cambiar contraseña</a>
             <form method="post" action="{{ url_for('desktop_auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ desktop_csrf() }}"><button class="btn" type="submit">Cerrar sesión</button></form>
             {% endif %}
         </nav>

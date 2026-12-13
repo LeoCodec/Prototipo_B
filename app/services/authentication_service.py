@@ -188,11 +188,15 @@ def install_authentication(app):
             if request.method not in {'GET','HEAD','OPTIONS'}: abort(401)
             return redirect(url_for('desktop_auth.login'))
         if (request.endpoint or '').startswith('auth.'): abort(403)
+        if g.desktop_user['must_change'] and request.endpoint not in {'desktop_admin.password','desktop_auth.logout'}:
+            if request.method not in {'GET','HEAD','OPTIONS'}: abort(403)
+            return redirect(url_for('desktop_admin.password'))
+        if g.desktop_user['role']!='responsable' and request.endpoint not in {'desktop_admin.password','desktop_auth.logout'}: abort(403)  # PS76 temporary restrictive gate
         return None
     @app.after_request
     def desktop_headers(response):
         response.headers['Cache-Control']='no-store, private'
-        response.headers['Referrer-Policy']='no-referrer'
+        response.headers['Referrer-Policy']='same-origin'
         response.headers['X-Content-Type-Options']='nosniff'
         response.headers['X-Frame-Options']='DENY'
         return response
