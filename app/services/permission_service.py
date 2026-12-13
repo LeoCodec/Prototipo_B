@@ -11,7 +11,8 @@ RESPONSIBLE_ONLY={'institutional.bulk_excel'}
 # Hard delete is blocked even for the responsible user until retention/archive workflow exists.
 AUTH={'desktop_auth.login','desktop_auth.setup','desktop_auth.logout','desktop_admin.password','static'}
 ADMIN={'desktop_admin.index','desktop_admin.new_user','desktop_admin.update','desktop_admin.reset',
-       'desktop_permissions.assignments','desktop_permissions.assign','desktop_permissions.unassign'}
+       'desktop_permissions.assignments','desktop_permissions.assign','desktop_permissions.unassign',
+       'desktop_invites.index','desktop_invites.create','desktop_invites.cancel'}
 PRACTICE={'desktop_permissions.my_cases'}
 
 def init_assignments():

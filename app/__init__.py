@@ -75,6 +75,9 @@ def create_app():
     if storage:
         from app.services.permission_service import install_permissions
         install_permissions(app)
+    if storage:
+        from app.routes.desktop_invitations import install_invitations
+        install_invitations(app)
     install_security(app)
 
     from app.routes.institutional_forms import institutional_bp

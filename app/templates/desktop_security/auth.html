@@ -7,4 +7,4 @@
 <label>Usuario<input name="username" required maxlength="40" autocomplete="username"></label>
 <label>Contraseña<input name="password" type="password" required maxlength="128" autocomplete="{{ 'new-password' if mode=='setup' else 'current-password' }}"></label>
 {% if mode=='setup' %}<p>Use una frase de al menos 15 caracteres.</p><label>Confirmar contraseña<input name="confirm" type="password" required maxlength="128" autocomplete="new-password"></label>{% endif %}
-<button type="submit">{{ 'Crear mi cuenta' if mode=='setup' else 'Ingresar' }}</button></form></main></html>
+<button type="submit">{{ 'Crear mi cuenta' if mode=='setup' else 'Ingresar' }}</button></form>{% if mode=='login' %}<p><a href="{{url_for('desktop_invites.activate')}}">Tengo un código de invitación</a></p>{% endif %}</main></html>

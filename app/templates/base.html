@@ -81,6 +81,7 @@
             <a href="{{ url_for('inclusion.accessibility') }}" class="side-link"><i class="bi bi-universal-access" aria-hidden="true"></i><span>Accesibilidad</span></a>
             {% endif %}
             {% if config.get('IPPLIAP_DESKTOP_MODE') and g.desktop_user %}
+            {% if g.desktop_user.role=='responsable' %}<a class="side-link" href="{{url_for('desktop_invites.index')}}">Invitar practicante</a>{% endif %}
             {% if g.desktop_user.role=='responsable' %}<a class="side-link" href="{{url_for('desktop_permissions.assignments')}}">Asignar expedientes</a>{% endif %}
             {% if g.desktop_user.role=='responsable' %}<a class="side-link" href="{{url_for('desktop_admin.index')}}">Administrar usuarios</a>{% endif %}
             <a class="side-link" href="{{url_for('desktop_admin.password')}}">Cambiar contraseña</a>

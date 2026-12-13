@@ -19,7 +19,7 @@ DUMMY_HASH = HASHER.hash(secrets.token_urlsafe(32))
 IDLE = 15 * 60
 ABSOLUTE = 8 * 3600
 WINDOW = 5 * 60
-PUBLIC = {'desktop_auth.login', 'desktop_auth.setup'}
+PUBLIC = {'desktop_auth.login', 'desktop_auth.setup','desktop_invites.activate'}
 COMMON = {'password','passwordpassword','contraseña','contrasena','qwerty','admin','administrador','ippliap','123456789012345','letmein','1234567890','abc123','bienvenido','welcome'}
 
 def now(): return int(time.time())
