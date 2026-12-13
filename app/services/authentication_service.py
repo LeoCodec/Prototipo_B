@@ -191,7 +191,6 @@ def install_authentication(app):
         if g.desktop_user['must_change'] and request.endpoint not in {'desktop_admin.password','desktop_auth.logout'}:
             if request.method not in {'GET','HEAD','OPTIONS'}: abort(403)
             return redirect(url_for('desktop_admin.password'))
-        if g.desktop_user['role']!='responsable' and request.endpoint not in {'desktop_admin.password','desktop_auth.logout'}: abort(403)  # PS76 temporary restrictive gate
         return None
     @app.after_request
     def desktop_headers(response):

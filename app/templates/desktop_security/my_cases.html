@@ -1,0 +1,1 @@
+{% extends 'base.html' %}{% block content %}<section class="review-card"><h1>Mis expedientes asignados</h1><p>Consulta limitada. No se muestran datos personales ni se permiten exportaciones.</p>{% for c in cases %}<p>{{ c.reference }} · {{c.status}}</p>{% else %}<p>No tiene expedientes asignados.</p>{% endfor %}</section>{% endblock %}

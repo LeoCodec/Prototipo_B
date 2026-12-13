@@ -51,6 +51,9 @@
         <div class="side-section-label">GESTIÓN INSTITUCIONAL</div>
 
         <nav class="side-nav">
+            {% if config.get('IPPLIAP_DESKTOP_MODE') and g.desktop_user and g.desktop_user.role=='practicante' %}
+            <a class="side-link" href="{{url_for('desktop_permissions.my_cases')}}">Mis expedientes</a>
+            {% else %}
             <a href="/" class="side-link">
                 <i class="bi bi-grid-1x2"></i><span>Inicio</span>
             </a>
@@ -76,7 +79,9 @@
             <div class="side-section-label">INCLUSIÓN</div>
             
             <a href="{{ url_for('inclusion.accessibility') }}" class="side-link"><i class="bi bi-universal-access" aria-hidden="true"></i><span>Accesibilidad</span></a>
+            {% endif %}
             {% if config.get('IPPLIAP_DESKTOP_MODE') and g.desktop_user %}
+            {% if g.desktop_user.role=='responsable' %}<a class="side-link" href="{{url_for('desktop_permissions.assignments')}}">Asignar expedientes</a>{% endif %}
             {% if g.desktop_user.role=='responsable' %}<a class="side-link" href="{{url_for('desktop_admin.index')}}">Administrar usuarios</a>{% endif %}
             <a class="side-link" href="{{url_for('desktop_admin.password')}}">Cambiar contraseña</a>
             <form method="post" action="{{ url_for('desktop_auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ desktop_csrf() }}"><button class="btn" type="submit">Cerrar sesión</button></form>
