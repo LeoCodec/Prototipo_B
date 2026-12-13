@@ -356,7 +356,17 @@ def _maps_query(data):
 def maps_search_url(data):
     manual=str(data.get("maps_url_manual") or "").strip()
 
-    if manual.startswith("http://") or manual.startswith("https://"):
+    from flask import has_app_context, current_app
+    if has_app_context() and current_app.config.get('IPPLIAP_DESKTOP_MODE'):
+        from urllib.parse import urlsplit
+        try:
+            u=urlsplit(manual)
+            valid=(u.scheme=='https' and u.username is None and u.password is None and u.port in (None,443) and
+                   ((u.hostname in {'www.google.com','google.com','www.google.com.mx','maps.google.com','maps.google.com.mx'} and (u.path=='/maps' or u.path.startswith('/maps/'))) or u.hostname=='maps.app.goo.gl'))
+        except ValueError:
+            valid=False
+        if valid: return manual
+    elif manual.startswith("http://") or manual.startswith("https://"):
         return manual
 
     address=_maps_query(data)
@@ -368,6 +378,9 @@ def maps_search_url(data):
     )
 
 def maps_static_url(data):
+    from flask import has_app_context, current_app
+    if has_app_context() and current_app.config.get('IPPLIAP_DESKTOP_MODE'):
+        return ''  # Never load an external map automatically with a family address.
     key=str(os.getenv("GOOGLE_MAPS_API_KEY") or "").strip()
     address=_maps_query(data)
 

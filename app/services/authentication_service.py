@@ -156,6 +156,8 @@ def login():
         old=session.get('desktop_sid')
         if old:
             with identity_db(True) as con: con.execute('DELETE FROM sessions WHERE token_hash=?',(digest(old),))
+        user=session_user(token)
+        g.desktop_login_actor=user['id'] if user else None
         session.clear(); session['desktop_sid']=token
         return redirect(url_for('main.index'))
     return screen('login')

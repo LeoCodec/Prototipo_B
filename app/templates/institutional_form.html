@@ -10,6 +10,7 @@
 
 
 <p>Describa el caso con sus propias palabras. Después revise la transcripción y pulse <strong>Interpretar y revisar</strong>.</p>
+{% if config.get('IPPLIAP_DESKTOP_MODE') and not config.get('IPPLIAP_ALLOW_BROWSER_VOICE') %}<p>Micrófono deshabilitado por privacidad. Puede escribir o pegar la narración e interpretarla localmente.</p>{% endif %}
 <div class="voice-actions">
 <button class="btn btn-primary" type="button" id="voiceStart">Dictar caso</button>
 <button class="btn" type="button" id="voiceStop" disabled>Detener</button>

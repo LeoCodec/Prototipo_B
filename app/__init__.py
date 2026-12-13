@@ -78,6 +78,11 @@ def create_app():
     if storage:
         from app.routes.desktop_invitations import install_invitations
         install_invitations(app)
+    if storage:
+        from app.services.audit_service import install_audit
+        from app.services.desktop_hardening import install_hardening
+        install_audit(app)
+        install_hardening(app)
     install_security(app)
 
     from app.routes.institutional_forms import institutional_bp

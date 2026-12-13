@@ -12,7 +12,7 @@ RESPONSIBLE_ONLY={'institutional.bulk_excel'}
 AUTH={'desktop_auth.login','desktop_auth.setup','desktop_auth.logout','desktop_admin.password','static'}
 ADMIN={'desktop_admin.index','desktop_admin.new_user','desktop_admin.update','desktop_admin.reset',
        'desktop_permissions.assignments','desktop_permissions.assign','desktop_permissions.unassign',
-       'desktop_invites.index','desktop_invites.create','desktop_invites.cancel'}
+       'desktop_invites.index','desktop_invites.create','desktop_invites.cancel','desktop_audit.index'}
 PRACTICE={'desktop_permissions.my_cases'}
 
 def init_assignments():

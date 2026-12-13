@@ -484,6 +484,10 @@ def build_case_excel(study, instance_path):
     _fit(detail)
 
     out = BytesIO()
+    from flask import has_app_context, current_app
+    if has_app_context() and current_app.config.get('IPPLIAP_DESKTOP_MODE'):
+        from app.services.desktop_hardening import neutralize_workbook_formulas
+        neutralize_workbook_formulas(wb)
     wb.save(out)
     out.seek(0)
     return out
@@ -792,6 +796,10 @@ def build_bulk_excel(studies, instance_path):
     _fit(cases)
 
     out = BytesIO()
+    from flask import has_app_context, current_app
+    if has_app_context() and current_app.config.get('IPPLIAP_DESKTOP_MODE'):
+        from app.services.desktop_hardening import neutralize_workbook_formulas
+        neutralize_workbook_formulas(wb)
     wb.save(out)
     out.seek(0)
     return out

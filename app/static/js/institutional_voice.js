@@ -1,7 +1,8 @@
 (() => {
   "use strict";
 
-  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const voicePolicy = document.querySelector('meta[name="ippliap-voice"]');
+  const Recognition = voicePolicy && voicePolicy.content !== '1' ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
 
   async function ensureMicrophonePermission() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {

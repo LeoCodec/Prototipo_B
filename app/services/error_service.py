@@ -29,6 +29,8 @@ def record_error(exc: Exception) -> str:
         f"Traceback:\n{traceback.format_exc()}\n"
     )
 
+    if current_app.config.get("IPPLIAP_DESKTOP_MODE"):
+        content = f"{error_id} | {datetime.now().isoformat(timespec='seconds')} | {type(exc).__name__} | {request.endpoint or 'unknown'}\n"
     with _log_path().open("a", encoding="utf-8") as fh:
         fh.write(content)
 
