@@ -328,22 +328,24 @@ def calculate_reference(data,family_members=None,income_rows=None,extra_expenses
 
 def full_address(data):
     direct=str(data.get("domicilio") or "").strip()
-    if direct:
-        return direct
-
     parts=[
         data.get("calle"),
         data.get("numero"),
         data.get("colonia"),
+        data.get("alcaldia_municipio"),
         data.get("codigo_postal"),
         data.get("estado")
     ]
 
-    return ", ".join(
+    structured = ", ".join(
         str(x).strip()
         for x in parts
         if str(x or "").strip()
     )
+    # Conservar direcciones antiguas cuando faltan sus componentes.
+    if data.get("calle") and (data.get("numero") or data.get("colonia")):
+        return structured
+    return direct or structured
 
 def _maps_query(data):
     return (
@@ -387,7 +389,7 @@ def save_form(instance_path,study_id,body):
     rows=list(body.get("income_rows") or [])
     extras=list(body.get("extra_expenses") or [])
 
-    if not str(data.get("domicilio") or "").strip():
+    if (data.get("calle") and (data.get("numero") or data.get("colonia"))) or not str(data.get("domicilio") or "").strip():
         data["domicilio"]=full_address(data)
 
     calc=calculate_reference(

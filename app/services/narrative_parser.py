@@ -330,7 +330,7 @@ def interpret_dictation(text):
  grab('codigo_postal',r'\bcodigo postal(?: de prueba)?\s*(?:es\s+|:\s*)?(\d{5})\b')
  m=cap(r'\b(?:vive en|domicilio(?: del alumno)?(?: es)?|direccion(?: de referencia)?)\s+(?:la\s+)?(?:calle\s+(?:de\s+)?)?([^,;\n.]{2,80}),\s*(?:numero\s+)?([0-9]+(?:\s*[-/]?\s*[a-z])?),\s*(?:colonia\s+)?([^,;\n.]{2,65}),\s*(?:alcaldia\s+)?([^,;\n.]{2,65})(?:,\s*(\d{5}))?,\s*(ciudad de mexico|cdmx)\b')
  if m:
-  for k,i in [('calle',1),('numero',2),('colonia',3),('estado',6)]:put(k,source[m.start(i):m.end(i)].strip())
+  for k,i in [('calle',1),('numero',2),('colonia',3),('alcaldia_municipio',4),('estado',6)]:put(k,source[m.start(i):m.end(i)].strip())
   if m[5]:put('codigo_postal',m[5])
   put('maps_query',source[m.start(1):m.end(6)].strip())
  # Applicant is identified only when explicitly designated.
@@ -418,7 +418,7 @@ def interpret_dictation(text):
  # Estado de México and other explicitly written address components.
  m=re.search(r'\b(?:vive en|domicilio(?: del alumno)?(?: es)?|direccion(?: de referencia)?)\s+(?:la\s+)?(?:calle\s+(?:de\s+)?)?([^,;\n.]{2,80}),\s*(?:numero\s+)?([0-9]+(?:\s*[-/]\s*[a-z0-9]+)?),\s*(?:colonia\s+)([^,;\n.]{2,65}),\s*(?:municipio|alcaldia)\s+(?:de\s+)?([^,;\n.]{2,65}),\s*(estado de mexico|ciudad de mexico|cdmx)\b',f)
  if m:
-  for k,i in [('calle',1),('numero',2),('colonia',3),('estado',5)]:put(k,source[m.start(i):m.end(i)].strip())
+  for k,i in [('calle',1),('numero',2),('colonia',3),('alcaldia_municipio',4),('estado',5)]:put(k,source[m.start(i):m.end(i)].strip())
   put('maps_query',source[m.start(1):m.end(5)].strip())
   if d.get('solicitante_nombre') and re.search(r'\bsu domicilio es el mismo que el de (?:la alumna|el alumno)\b',f):put('solicitante_domicilio',d['maps_query'])
  grab('espacios_vivienda',r'\b(?:tiene|cuenta con)\s+((?:una?\s+)?sala[^.;\n]{0,100}\b(?:bano|banos)\b[^.;\n]*)')

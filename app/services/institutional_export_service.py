@@ -24,7 +24,7 @@ WHITE = "FFFFFF"
 LABELS = {
     "solicitud_tipo": "Tipo de solicitud",
     "turno": "Turno",
-    "grado": "Grado que solicita",
+    "grado": "Grado o taller que solicita",
     "fecha": "Fecha de entrevista",
     "nombre_alumno": "Nombre",
     "apellido_paterno_alumno": "Apellido paterno",
@@ -32,6 +32,7 @@ LABELS = {
     "fecha_nacimiento": "Fecha de nacimiento",
     "edad": "Edad",
     "domicilio": "Domicilio",
+    "alcaldia_municipio": "Alcaldía o municipio",
     "telefono": "Teléfono",
     "celular": "Celular",
     "solicitante_nombre": "Nombre de quien solicita",
@@ -349,6 +350,7 @@ def build_case_excel(study, instance_path):
         ws["B27"].hyperlink = maps
         ws["B27"].style = "Hyperlink"
 
+    _section(wb, "Domicilio", [("Grado o taller", d.get("grado", "")), ("Domicilio", d.get("domicilio", "")), ("Alcaldía o municipio", d.get("alcaldia_municipio", "")), ("Estado", d.get("estado", ""))])
     analysis = wb.create_sheet("Analisis_economico")
     _header(analysis, 1, ["Gasto", "Monto mensual", "% del gasto", "% del ingreso"])
     expense_rows = _expense_rows(c)
@@ -508,7 +510,7 @@ def build_case_word(study, instance_path):
     doc.add_paragraph("Estatus: " + str(study.status))
 
     doc.add_heading("1. Datos generales del alumno", 1)
-    akeys = ["solicitud_tipo","turno","grado","fecha","nombre_alumno","apellido_paterno_alumno","apellido_materno_alumno","fecha_nacimiento","edad","domicilio","telefono","celular"]
+    akeys = ["solicitud_tipo","turno","grado","fecha","nombre_alumno","apellido_paterno_alumno","apellido_materno_alumno","fecha_nacimiento","edad","domicilio","alcaldia_municipio","telefono","celular"]
     _doc_table(doc, [(LABELS[k], d.get(k, "")) for k in akeys])
 
     maps = p.get("maps_url") or ""
@@ -750,6 +752,9 @@ def build_bulk_excel(studies, instance_path):
         _header(ws, 3, ["Indicador", "Resultado"])
         summary_rows = [
             ("Turno", d.get("turno", "")),
+            ("Grado o taller", d.get("grado", "")),
+            ("Alcaldía o municipio", d.get("alcaldia_municipio", "")),
+            ("Estado", d.get("estado", "")),
             ("Ingreso total", c.get("total_income", 0)),
             ("Gasto mensual", c.get("total_expenses", 0)),
             ("Disponible", c.get("available", 0)),
