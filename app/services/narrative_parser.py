@@ -466,3 +466,39 @@ def interpret_dictation(text):
         result["detected"].append("Grado o taller: PALA")
     return result
 
+
+# PS73: preserve the explicitly requested PALA workshop name, if provided.
+_ps73_previous_interpret = interpret_dictation
+
+
+def interpret_dictation(text):
+    result = _ps73_previous_interpret(text)
+    if result.get("data", {}).get("grado") != "PALA":
+        return result
+    source = unicodedata.normalize("NFC", str(text or ""))
+    # Require the same explicit request context as PS72B. Never take a
+    # relative's workshop or invent a workshop name from an isolated mention.
+    match = re.search(
+        r"\b(?:solicita\s+(?:ingresar\s+)?(?:a\s+|al\s+)?"
+        r"|grado(?:\s+o\s+taller)?\s+que\s+solicita\s*(?:es\s+|:\s*)?"
+        r"|taller\s+que\s+solicita\s*(?:es\s+|:\s*)?)"
+        r"(?:el\s+)?(?:programa\s+|taller\s+(?:de\s+)?(?:apoyo\s+)?|"
+        r"talleres\s+de\s+apoyo\s+)?pala\b([^.;,\n]*)",
+        source, re.IGNORECASE,
+    )
+    if not match:
+        return result
+    name = match.group(1).strip(" :–—-")
+    name = re.split(r"\b(?:en\s+el\s+turno|en\s+turno|del\s+turno|turno|"
+                    r"por\s+las\s+tardes|por\s+las\s+mañanas|actualmente|"
+                    r"y\s+(?:vive|tiene|asiste|solicita))\b", name,
+                    maxsplit=1, flags=re.IGNORECASE)[0].strip(" :–—-")
+    name = re.sub(r"^(?:taller\s+de\s+|de\s+)", "", name, flags=re.IGNORECASE).strip()
+    if not name or len(name) > 100 or not re.search(r"[^\W\d_]", name) or re.match(r"^(?:en|para|porque|con|y|sin)\b", name, re.IGNORECASE):
+        return result
+    value = "PALA — " + name
+    result["data"]["grado"] = value
+    result["detected"] = [item for item in result.get("detected", [])
+                          if not str(item).lower().startswith(("grado:", "grado o taller:"))]
+    result["detected"].append("Grado o taller: " + value)
+    return result

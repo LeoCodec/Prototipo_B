@@ -14,7 +14,7 @@ def login():
         su=request.form.get("username",""); sp=request.form.get("password","")
         if eu and ep and secrets.compare_digest(su,eu) and secrets.compare_digest(sp,ep):
             session.clear(); session["pilot_authenticated"]=True; return redirect(url_for("main.index"))
-        flash("Credenciales no vÃ¡lidas.","warning")
+        flash("Credenciales no válidas.","warning")
     return render_template("login_pilot.html")
 
 @auth_bp.post("/logout")

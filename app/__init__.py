@@ -2,15 +2,30 @@ from pathlib import Path
 from flask import Flask
 from config import Config
 from .extensions import db
+from desktop.storage import desktop_storage
+import secrets
 
 
 def create_app():
-    app = Flask(__name__)
+    storage = desktop_storage()
+    app = Flask(__name__, instance_path=str(storage.instance)) if storage else Flask(__name__)
     app.config.from_object(Config)
+    app.config["IPPLIAP_DESKTOP_MODE"] = storage is not None
+    if storage:
+        # Desktop storage is deliberately independent of DATABASE_URL/.env.
+        # Ephemeral session key for this development phase. Persistent keys and
+        # individual authentication are handled in the following security step.
+        app.config.update(
+            SQLALCHEMY_DATABASE_URI=storage.database_uri,
+            UPLOAD_FOLDER=storage.uploads,
+            EXPORT_FOLDER=storage.exports,
+            IPPLIAP_DATA_ROOT=str(storage.root),
+            SECRET_KEY=secrets.token_hex(32),
+        )
 
     Path(app.config["UPLOAD_FOLDER"]).mkdir(parents=True, exist_ok=True)
     Path(app.config["EXPORT_FOLDER"]).mkdir(parents=True, exist_ok=True)
-    Path("instance").mkdir(parents=True, exist_ok=True)
+    Path(app.instance_path).mkdir(parents=True, exist_ok=True)
 
     db.init_app(app)
 
