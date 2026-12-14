@@ -19,6 +19,7 @@ from desktop.network import validate_lan, TrustedLAN, caddy_config
 from desktop.server import configure_environment, validate_app, lifecycle_logger
 from desktop.maintenance import maintenance_lock
 from desktop.managed_server import RunningServer
+from desktop.windows_process import external_dll_search
 
 
 def load_plan(path, rows=None):
@@ -61,8 +62,60 @@ def health(url, ca):
 
 def wait_stop(event):
     try:
+        if os.name == "nt":
+            import ctypes
+            import msvcrt
+            from ctypes import wintypes
+
+            fd = sys.stdin.fileno()
+            handle = msvcrt.get_osfhandle(fd)
+            kernel = ctypes.WinDLL(
+                "kernel32", use_last_error=True
+            )
+
+            get_type = kernel.GetFileType
+            get_type.argtypes = [wintypes.HANDLE]
+            get_type.restype = wintypes.DWORD
+
+            if get_type(handle) == 3:
+                peek = kernel.PeekNamedPipe
+                peek.argtypes = [
+                    wintypes.HANDLE,
+                    ctypes.c_void_p,
+                    wintypes.DWORD,
+                    ctypes.c_void_p,
+                    ctypes.POINTER(wintypes.DWORD),
+                    ctypes.c_void_p,
+                ]
+                peek.restype = wintypes.BOOL
+                pending = b""
+
+                while not event.is_set():
+                    available = wintypes.DWORD()
+
+                    if not peek(handle, None, 0, None,
+                                ctypes.byref(available), None):
+                        return
+
+                    if available.value:
+                        chunk = os.read(
+                            fd, min(available.value, 4096)
+                        )
+                        if not chunk:
+                            return
+
+                        pending += chunk
+                        while b"\n" in pending:
+                            line, pending = pending.split(b"\n", 1)
+                            if line.strip() == b"STOP":
+                                return
+                    else:
+                        event.wait(0.1)
+                return
+
         for line in sys.stdin:
-            if line.strip() == 'STOP': break
+            if line.strip() == "STOP":
+                break
     finally:
         event.set()
 
@@ -72,18 +125,20 @@ def main(argv=None):
     p.add_argument('--data-dir', required=True)
     args=p.parse_args(argv)
     stage='storage'; logger=None
+    print('STAGE Abriendo almacenamiento',flush=True)
     stop=threading.Event()
     threading.Thread(target=wait_stop,args=(stop,),daemon=True).start()
     try:
         s=configure_environment(args.data_dir)
         with maintenance_lock(s.root):
             logger=lifecycle_logger(s)
-            stage='plan'; ip,allowed,port,caddy=load_plan(s.config/'lan.json')
+            stage='plan'; print('STAGE Verificando configuracion LAN',flush=True); ip,allowed,port,caddy=load_plan(s.config/'lan.json')
             stage='port'
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
                 if os.name=='nt': sock.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
                 sock.bind((ip,port))
             stage='app'
+            print('STAGE Inicializando aplicacion y cuentas',flush=True)
             from app import create_app
             from app.models.user import identity_db
             from app.services.authentication_service import eligible
@@ -103,12 +158,25 @@ def main(argv=None):
                 cfg=Path(tmp)/'Caddyfile'; cfg.write_text(lan_config(ip,allowed,port,backend.port,pki),encoding='utf-8')
                 cmd=[str(caddy),'validate','--config',str(cfg),'--adapter','caddyfile']
                 stage='caddy_validate'
-                subprocess.run(cmd,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=25,check=True)
+                print('STAGE Validando Caddy',flush=True)
+                with external_dll_search():
+                    result=subprocess.run(cmd,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=25,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+                if result.returncode:
+                    diagnostic=result.stdout.decode('utf-8','replace').replace(token,'[REDACTED]')[-4000:]
+                    logger.error('Caddy validate: %s',diagnostic)
+                    raise RuntimeError('CaddyValidateFailed')
                 if stop.is_set(): return 0
                 stage='caddy_start'
-                proc=subprocess.Popen([str(caddy),'run','--config',str(cfg),'--adapter','caddyfile'],env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+                print('STAGE Iniciando Caddy HTTPS',flush=True)
+                with external_dll_search():
+                    proc=subprocess.Popen([str(caddy),'run','--config',str(cfg),'--adapter','caddyfile'],env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+                def caddy_diagnostics():
+                    for raw in proc.stderr:
+                        line=raw.decode('utf-8','replace').replace(token,'[REDACTED]').strip()
+                        if line:logger.info('Caddy: %s',line[:1500])
+                threading.Thread(target=caddy_diagnostics,daemon=True).start()
                 try:
-                    stage='tls_health'; deadline=time.monotonic()+40
+                    stage='tls_health'; print('STAGE Comprobando certificado y HTTPS',flush=True); deadline=time.monotonic()+40
                     while not stop.is_set():
                         if proc.poll() is not None or not backend.thread.is_alive(): raise RuntimeError('ChildExited')
                         try:

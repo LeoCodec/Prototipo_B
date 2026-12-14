@@ -3,8 +3,15 @@ from flask import Blueprint, current_app, render_template, request, redirect, ur
 from werkzeug.utils import secure_filename
 from ..extensions import db
 from ..models import Study, StudyImage
-from ..services.image_service import analyze_quality
-from ..services.ocr_service import extract_text
+# PS88: Lazy loading de OpenCV, NumPy y OCR.
+def analyze_quality(path):
+    from ..services.image_service import analyze_quality as impl
+    return impl(path)
+
+
+def extract_text(path):
+    from ..services.ocr_service import extract_text as impl
+    return impl(path)
 
 capture_bp = Blueprint("capture", __name__, url_prefix="/capture")
 

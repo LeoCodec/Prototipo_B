@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog, filedialog
 import webbrowser
@@ -15,17 +16,18 @@ from desktop.backup import create_backup, unpack, restore_new
 from desktop.storage import desktop_storage
 from desktop.packaging_runtime import data_directory, server_command, logo_path, used_bytes, network_summary
 from desktop.panel_icons import load_icons
+from desktop.setup_wizard import select_mode, configure_server, export_connection, client_window
 
 class Panel:
     def __init__(self,root,storage):
         self.root=root;self.storage=storage;self.process=None;self.url=None;self.events=queue.Queue();self.busy=False;self.closing=False;self.stopping=False;self.last_error=''
-        root.title('IPPLIAP Desktop 1.0.1');root.geometry('640x720');root.minsize(550,650);root.configure(bg='#eef2e8');root.protocol('WM_DELETE_WINDOW',self.close)
-        style=ttk.Style(root);style.configure('TButton',padding=9,font=('Segoe UI',10));style.configure('TLabel',font=('Segoe UI',11));style.configure('Header.TLabel',font=('Segoe UI',20,'bold'),foreground='#36580c');style.configure('Accent.TButton',font=('Segoe UI',12,'bold'))
+        root.title('IPPLIAP Desktop 1.0.3');root.geometry('690x740');root.minsize(550,700);root.configure(bg='#eef2e8');root.protocol('WM_DELETE_WINDOW',self.close)
+        style=ttk.Style(root);style.configure('TButton',padding=5,font=('Segoe UI',10));style.configure('TLabel',font=('Segoe UI',11));style.configure('Header.TLabel',font=('Segoe UI',20,'bold'),foreground='#36580c');style.configure('Accent.TButton',font=('Segoe UI',12,'bold'))
         frame=ttk.Frame(root,padding=18);frame.pack(fill='both',expand=True);frame.columnconfigure(0,weight=1);frame.columnconfigure(1,weight=1)
         try:
             self.logo=tk.PhotoImage(file=str(logo_path())); root.iconphoto(True,self.logo)
         except (OSError,tk.TclError): self.logo=None
-        ttk.Label(frame,text='IPPLIAP Desktop 1.0.1',style='Header.TLabel').grid(row=0,column=0,columnspan=2,sticky='w')
+        ttk.Label(frame,text='IPPLIAP Desktop 1.0.3',style='Header.TLabel').grid(row=0,column=0,columnspan=2,sticky='w')
         ttk.Label(frame,text='Gestión institucional · Uso privado').grid(row=1,column=0,columnspan=2,sticky='w',pady=(0,15))
         self.status=tk.StringVar(value='Servidor detenido');self.address=tk.StringVar(value='Acceso compartido deshabilitado')
         ttk.Label(frame,textvariable=self.status,font=('Segoe UI',12,'bold')).grid(row=2,column=0,columnspan=2,sticky='w')
@@ -47,29 +49,42 @@ class Panel:
             button.configure(image=self.icons[key],compound="left")
         ttk.Button(frame,text="Consultar red local",image=self.icons["network"],compound="left",command=self.network_info).grid(row=12,column=0,sticky="ew",padx=3,pady=4)
         self.lan_button=ttk.Button(frame,text='Encender en red (HTTPS)',command=lambda:self.start(lan=True));self.lan_button.grid(row=12,column=1,sticky='ew',padx=3,pady=4)
+        self.config_button=ttk.Button(frame,text='Configurar red HTTPS',command=lambda:configure_server(root,storage));self.config_button.grid(row=13,column=0,sticky='ew',padx=3,pady=4)
+        self.pair_button=ttk.Button(frame,text='Exportar conexión y certificado',command=lambda:export_connection(root,storage,self.url));self.pair_button.grid(row=13,column=1,sticky='ew',padx=3,pady=4)
+        ttk.Button(frame,text='Ver diagnóstico de arranque',command=self.diagnostics).grid(row=14,column=0,sticky='ew',padx=3,pady=4)
+        self.mode_button=ttk.Button(frame,text='Cambiar modo de este equipo',command=self.reset_mode);self.mode_button.grid(row=14,column=1,sticky='ew',padx=3,pady=4)
+        self.started_at=None
         self.refresh();root.after(150,self.poll)
     def refresh(self):
         running=self.process is not None
         self.start_button.configure(state='disabled' if running or self.busy else 'normal');self.stop_button.configure(state='normal' if running and not self.stopping else 'disabled')
         self.lan_button.configure(state='disabled' if running or self.busy else 'normal')
+        self.config_button.configure(state='disabled' if running or self.busy else 'normal')
+        self.mode_button.configure(state='disabled' if running or self.busy else 'normal')
+        self.pair_button.configure(state='normal' if self.url and self.url.startswith('https://') and not self.stopping else 'disabled')
         for b in self.online:b.configure(state='normal' if self.url else 'disabled')
         for b in self.offline:b.configure(state='disabled' if running or self.busy else 'normal')
     def start(self,lan=False):
         if self.process or self.busy:return
         if lan:
             if not (self.storage.config/'lan.json').is_file():
-                messagebox.showinfo('Red HTTPS','El personal técnico debe configurar los equipos autorizados, Caddy y el firewall primero. El modo local sigue disponible.');return
+                messagebox.showinfo('Red HTTPS','Configure primero los equipos y el firewall con el botón Configurar red HTTPS.');configure_server(self.root,self.storage);return
             if not messagebox.askyesno('Red HTTPS','¿Iniciar acceso compartido en la red privada configurada? Use solo equipos y certificados autorizados.'):return
-        self.stopping=False;self.last_error=''
+        self.stopping=False;self.last_error='';self.started_at=time.monotonic()
         self.status.set('Iniciando servidor…');self.address.set('Comprobando HTTPS…' if lan else 'Acceso compartido deshabilitado')
         try:
-            self.process=subprocess.Popen(server_command(self.storage.root,lan=lan),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf-8',errors='replace',creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+            command=server_command(self.storage.root,lan=lan)
+            env=os.environ.copy();env['PYINSTALLER_RESET_ENVIRONMENT']='1'
+            env['PYTHONUNBUFFERED']='1'
+            self.process=subprocess.Popen(command,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf-8',errors='replace',creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+            self.note('Inicio '+('HTTPS' if lan else 'local')+'; PID '+str(self.process.pid))
         except OSError: self.status.set('No se pudo iniciar');return
         proc=self.process
         def reader():
             for line in proc.stdout:
                 if line.startswith('READY '): self.events.put(('ready',line.strip().split(' ',1)[1]))
                 elif line.startswith('ERROR '): self.events.put(('server_error',line.strip()[6:]))
+                elif line.startswith('STAGE '): self.events.put(('stage',line.strip()[6:]))
             self.events.put(('exit',proc.wait()))
         threading.Thread(target=reader,daemon=True).start();self.refresh()
     def stop(self):
@@ -82,17 +97,35 @@ class Panel:
             while True:
                 kind,value=self.events.get_nowait()
                 if kind=='ready':
-                    if not self.stopping:self.url=value;self.status.set('Servidor activo');self.address.set(value);self.refresh()
-                elif kind=='server_error':self.last_error=value
+                    if not self.stopping:self.url=value;self.status.set('Servidor activo');self.address.set(value);self.note('READY '+value);self.refresh()
+                elif kind=='server_error':self.last_error=value;self.note('ERROR '+value)
+                elif kind=='stage':
+                    self.note('STAGE '+value)
+                    if not self.stopping:self.address.set(value)
                 elif kind=='exit':
-                    self.process=None;self.url=None;self.stopping=False;self.status.set('Servidor detenido' if value==0 else 'Error de inicio o del servidor');self.address.set('Acceso compartido deshabilitado');self.refresh()
+                    self.note('EXIT '+str(value));self.process=None;self.url=None;self.stopping=False;self.status.set('Servidor detenido' if value==0 else 'Error de inicio o del servidor');self.address.set('Acceso compartido deshabilitado');self.refresh()
                     if value!=0 and not self.closing:messagebox.showerror('IPPLIAP','No se pudo mantener el servidor. '+self.last_error+'\nConsulte soporte; puede volver al modo local.')
                     if self.closing:self.root.destroy();return
                 else:
                     self.busy=False;self.status.set('Servidor detenido');self.refresh()
                     (messagebox.showinfo if kind=='ok' else messagebox.showerror)('IPPLIAP',value)
         except queue.Empty:pass
+        if self.process and not self.url and not self.stopping and self.started_at and time.monotonic()-self.started_at>95:
+            self.status.set('Inicio demorado: consulte diagnóstico')
         self.root.after(150,self.poll)
+    def note(self, line):
+        try:
+            path=self.storage.logs/'panel-start.log'
+            if path.exists() and path.stat().st_size>256*1024:path.unlink()
+            with path.open('a',encoding='utf-8') as stream:stream.write(datetime.now().isoformat(timespec='seconds')+' '+line+'\n')
+        except OSError:pass
+    def diagnostics(self):
+        try:os.startfile(str(self.storage.logs))
+        except OSError as exc:messagebox.showerror('Diagnóstico',str(exc),parent=self.root)
+    def reset_mode(self):
+        if self.process or self.busy:return
+        if messagebox.askyesno('Cambiar modo','Se conservarán los datos. ¿Volver a elegir el modo al iniciar?',parent=self.root):
+            (self.storage.config/'workstation.json').unlink(missing_ok=True);self.root.destroy()
     def open_path(self,path):
         if self.url:webbrowser.open(self.url+path)
     def password(self,confirm=False):
@@ -128,7 +161,32 @@ class Panel:
     def disk(self):
         free=shutil.disk_usage(self.storage.root).free/1024**3;used=used_bytes(self.storage.root)/1024**2;messagebox.showinfo('Almacenamiento',f'{self.storage.root}\nUso de IPPLIAP: {used:.2f} MiB\nEspacio disponible: {free:.2f} GiB')
     def network_info(self):
-        messagebox.showinfo("Red local",network_summary()+"\n\n"+(self.url if self.url else "Servidor sin dirección activa.")+"\nEl modo HTTPS requiere configuración previa de soporte.")
+        url = self.url or ""
+
+        if url.startswith("https://"):
+            status = (
+                "Servidor HTTPS activo.\n"
+                f"Direccion: {url}\n\n"
+                "Acceso disponible para equipos autorizados "
+                "con certificado de confianza."
+            )
+        elif url.startswith("http://"):
+            status = (
+                "Servidor local activo.\n"
+                f"Direccion: {url}\n\n"
+                "Acceso limitado a esta computadora."
+            )
+        else:
+            status = (
+                "Servidor detenido.\n"
+                "Utilice Encender en red (HTTPS) "
+                "para habilitar el acceso institucional."
+            )
+
+        messagebox.showinfo(
+            "Red institucional",
+            network_summary() + "\n\n" + status
+        )
     def help(self):messagebox.showinfo('Ayuda','Use una cuenta personal. No comparta contraseñas.\nRespalde con el servidor detenido. Guarde la frase aparte.\nEl panel requiere una sesión de Windows autorizada.\nLa red compartida requiere configuración técnica HTTPS.')
     def close(self):
         if self.busy:messagebox.showinfo('IPPLIAP','Espere a que termine el respaldo.');return
@@ -140,6 +198,12 @@ class Panel:
 def main():
     p=argparse.ArgumentParser();p.add_argument('--data-dir');a=p.parse_args()
     path=a.data_dir or str(data_directory())
-    s=desktop_storage(path);root=tk.Tk();Panel(root,s);root.mainloop()
+    s=desktop_storage(path);root=tk.Tk();root.withdraw()
+    mode=select_mode(root,s)
+    if not mode:root.destroy();return
+    root.deiconify()
+    if mode=='server':Panel(root,s)
+    else:client_window(root,s)
+    root.mainloop()
 
 if __name__=='__main__':main()

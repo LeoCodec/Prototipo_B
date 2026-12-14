@@ -1,4 +1,9 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IPPLIAP · Acceso seguro</title>
+<link rel="icon" type="image/png"
+ href="{{ url_for('static', filename='img/ippliap-mark.png') }}">
+<link rel="apple-touch-icon"
+ href="{{ url_for('static', filename='img/ippliap-mark.png') }}">
+
 <style>body{font:18px system-ui;background:#f1f4eb;color:#26371a;margin:24px}main{max-width:540px;margin:6vh auto;background:white;border:1px solid #dce2d7;border-radius:18px;padding:28px}label{display:block;margin:14px 0}input{display:block;width:100%;box-sizing:border-box;padding:12px;font:inherit;margin-top:5px}button{background:#36580c;color:white;padding:12px 20px;border:0;border-radius:8px;font:inherit;cursor:pointer}p{line-height:1.5}.error{color:#8b2020}</style>
 <main><p>IPPLIAP Desktop · Acceso institucional</p><h1>{{ 'Crear cuenta responsable' if mode=='setup' else 'Iniciar sesión' }}</h1>
 {% if message %}<p class="error" role="alert">{{ message }}</p>{% endif %}
