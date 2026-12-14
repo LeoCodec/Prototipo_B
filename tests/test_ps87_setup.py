@@ -3,7 +3,7 @@ import json
 import pytest
 from desktop.setup_wizard import canonical_url, parse_pair, ps_literal, write_json
 
-@pytest.mark.parametrize('url',['http://192.168.1.2:8443/','https://127.0.0.1:8443/','https://192.168.1.2:443/','https://example.com:8443/','https://user@192.168.1.2:8443/','https://192.168.1.2:8443/other','https://192.168.1.2:8443/?q=1'])
+@pytest.mark.parametrize('url',['http://192.168.1.2:8443/','https://127.0.0.1:8443/','https://192.168.1.2:444/','https://example.com:8443/','https://user@192.168.1.2:8443/','https://192.168.1.2:8443/other','https://192.168.1.2:8443/?q=1'])
 def test_reject_url(url):
     with pytest.raises(ValueError): canonical_url(url)
 

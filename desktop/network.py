@@ -3,6 +3,7 @@ import argparse
 import hmac
 import ipaddress
 import os
+import re
 from pathlib import Path
 import secrets
 import subprocess
@@ -20,6 +21,33 @@ def private_ip(value):
     if not any(ip in n for n in PRIVATE): raise ValueError('Solo se admiten IPv4 privadas RFC1918.')
     return ip
 
+def validate_hostname(value):
+    # Only institution-controlled DNS or reserved private .internal names.
+    if not isinstance(value, str):
+        raise ValueError('Nombre DNS no valido.')
+    name = value.strip().lower()
+    if not name:
+        return ''
+    labels = name.split('.')
+    if len(name)>253 or not all(re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', x) for x in labels):
+        raise ValueError('Nombre DNS no valido; use letras, numeros y guiones.')
+    if not (name.endswith('.ippliap.internal') or name.endswith('.ippliap.edu.mx')):
+        raise ValueError('Use un subdominio autorizado de ippliap.internal o ippliap.edu.mx.')
+    return name
+
+
+def valid_https_port(port):
+    return type(port) is int and (port == 443 or 1024 <= port <= 65535)
+
+
+def https_authority(host, port):
+    return host if port == 443 else f'{host}:{port}'
+
+
+def https_url(host, port):
+    return 'https://' + https_authority(host, port) + '/'
+
+
 def interfaces():
     import socket
     stats=psutil.net_if_stats();rows=[]
@@ -34,7 +62,7 @@ def interfaces():
 
 def validate_lan(ip, allowed, port, rows=None):
     ip=private_ip(ip)
-    if not 1024<=port<=65535: raise ValueError('Puerto HTTPS fuera de rango 1024–65535.')
+    if not valid_https_port(port): raise ValueError('Puerto HTTPS: 443 o 1024–65535.')
     matches=[x for x in (interfaces() if rows is None else rows) if x[1]==str(ip)]
     if len(matches)!=1:raise ValueError('Seleccione una IP activa e inequívoca del servidor.')
     net=ipaddress.IPv4Network(matches[0][2]); clients={private_ip(x) for x in allowed}|{ip}
@@ -42,29 +70,34 @@ def validate_lan(ip, allowed, port, rows=None):
     return str(ip),frozenset(map(str,clients)),port
 
 class TrustedLAN:
-    def __init__(self,app,host,allowed,port,token):
-        self.app=app;self.host=f'{host}:{port}';self.allowed=allowed;self.token=token
+    def __init__(self,app,host,allowed,port,token,hostname=''):
+        self.app=app;self.host=https_authority(host,port);self.allowed=allowed;self.token=token
+        names=[host]+([validate_hostname(hostname)] if hostname else [])
+        self.hosts={https_authority(x,port) for x in names}
+        if port==443: self.hosts.update(f'{x}:443' for x in names)
     def __call__(self,env,start):
         # Never trust browser-supplied forwarded headers. Only the local proxy
         # knows the ephemeral capability and overwrites the two private headers.
         source=env.get('REMOTE_ADDR','');marker=env.get('HTTP_X_IPPLIAP_PROXY','');ip=env.get('HTTP_X_IPPLIAP_CLIENT','')
-        valid=source=='127.0.0.1' and hmac.compare_digest(marker.encode(),self.token.encode()) and ip in self.allowed and env.get('HTTP_HOST')==self.host
+        valid=source=='127.0.0.1' and hmac.compare_digest(marker.encode(),self.token.encode()) and ip in self.allowed and env.get('HTTP_HOST','').lower() in self.hosts
         if not valid:
             start('403 Forbidden',[('Content-Type','text/plain; charset=utf-8'),('Cache-Control','no-store'),('Content-Length','0')]);return []
         env=env.copy();env['REMOTE_ADDR']=ip;env['wsgi.url_scheme']='https';env['ippliap.trusted_lan']=True
         env.pop('HTTP_X_IPPLIAP_PROXY',None);env.pop('HTTP_X_IPPLIAP_CLIENT',None)
         return self.app(env,start)
 
-def caddy_config(ip,allowed,port,backend):
+def caddy_config(ip,allowed,port,backend,hostname=''):
     # All interpolated values validated by validate_lan; token injected via env.
     clients=' '.join(sorted(allowed))
+    hostname=validate_hostname(hostname)
+    addresses=', '.join('https://'+https_authority(x,port) for x in ([ip,hostname] if hostname else [ip]))
     return f'''{{
     admin off
     persist_config off
     auto_https disable_redirects
     skip_install_trust
 }}
-https://{ip}:{port} {{
+{addresses} {{
     bind {ip}
     tls internal
     @allowed remote_ip {clients}
@@ -72,7 +105,6 @@ https://{ip}:{port} {{
         reverse_proxy 127.0.0.1:{backend} {{
             header_up X-IPPLIAP-Proxy {{$IPPLIAP_PROXY_TOKEN}}
             header_up X-IPPLIAP-Client {{http.request.remote.host}}
-            header_up Host {ip}:{port}
         }}
     }}
     handle {{

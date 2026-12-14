@@ -2,6 +2,8 @@
 
 import os
 import shutil
+import sys
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -9,13 +11,27 @@ import cv2
 import numpy as np
 import pytesseract
 from pytesseract import Output
+from desktop.windows_process import external_dll_search
+
+_OCR_PROCESS_LOCK = threading.RLock()
 
 
 def _project_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
+def _bundled_tesseract() -> Path | None:
+    if getattr(sys, 'frozen', False):
+        return Path(sys.executable).resolve().parent.parent / 'tools' / 'tesseract'
+    return None
+
+
 def _resolve_tesseract() -> str:
+    bundled = _bundled_tesseract()
+    if bundled is not None:
+        exe = bundled / 'tesseract.exe'
+        if not exe.is_file(): raise FileNotFoundError('Tesseract no incluido en la instalación.')
+        return str(exe)
     candidates = [
         os.getenv("TESSERACT_CMD"),
         shutil.which("tesseract"),
@@ -29,6 +45,11 @@ def _resolve_tesseract() -> str:
 
 
 def _resolve_tessdata() -> str | None:
+    bundled = _bundled_tesseract()
+    if bundled is not None:
+        data = bundled / 'tessdata'
+        if not (data/'spa.traineddata').is_file(): raise FileNotFoundError('Idioma spa no incluido.')
+        return str(data)
     candidates = [
         os.getenv("TESSDATA_PREFIX"),
         str(_project_root() / "tools" / "tessdata"),
@@ -54,7 +75,8 @@ def _configure() -> tuple[str, str | None]:
 
 def _available_languages() -> list[str]:
     try:
-        return pytesseract.get_languages(config="")
+        with _OCR_PROCESS_LOCK, external_dll_search():
+            return pytesseract.get_languages(config="")
     except Exception:
         return []
 
@@ -176,12 +198,13 @@ def extract_text(path: str) -> dict[str, Any]:
         for variant_name, variant in _variants(image):
             config = "--oem 3 --psm 6"
 
-            data = pytesseract.image_to_data(
-                variant,
-                lang=lang,
-                config=config,
-                output_type=Output.DICT,
-            )
+            with _OCR_PROCESS_LOCK, external_dll_search():
+                data = pytesseract.image_to_data(
+                    variant,
+                    lang=lang,
+                    config=config,
+                    output_type=Output.DICT,
+                )
 
             text = _data_to_text(data).strip()
             confidence = _mean_confidence(data)

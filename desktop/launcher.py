@@ -16,18 +16,19 @@ from desktop.backup import create_backup, unpack, restore_new
 from desktop.storage import desktop_storage
 from desktop.packaging_runtime import data_directory, server_command, logo_path, used_bytes, network_summary
 from desktop.panel_icons import load_icons
-from desktop.setup_wizard import select_mode, configure_server, export_connection, client_window
+from desktop.setup_wizard import select_mode, configure_server, export_connection, client_window, offer_server_trust
+from desktop.context_help import attach_panel_help
 
 class Panel:
     def __init__(self,root,storage):
         self.root=root;self.storage=storage;self.process=None;self.url=None;self.events=queue.Queue();self.busy=False;self.closing=False;self.stopping=False;self.last_error=''
-        root.title('IPPLIAP Desktop 1.0.3');root.geometry('690x740');root.minsize(550,700);root.configure(bg='#eef2e8');root.protocol('WM_DELETE_WINDOW',self.close)
+        root.title('IPPLIAP Desktop 1.0.4');root.geometry('690x740');root.minsize(550,700);root.configure(bg='#eef2e8');root.protocol('WM_DELETE_WINDOW',self.close)
         style=ttk.Style(root);style.configure('TButton',padding=5,font=('Segoe UI',10));style.configure('TLabel',font=('Segoe UI',11));style.configure('Header.TLabel',font=('Segoe UI',20,'bold'),foreground='#36580c');style.configure('Accent.TButton',font=('Segoe UI',12,'bold'))
         frame=ttk.Frame(root,padding=18);frame.pack(fill='both',expand=True);frame.columnconfigure(0,weight=1);frame.columnconfigure(1,weight=1)
         try:
             self.logo=tk.PhotoImage(file=str(logo_path())); root.iconphoto(True,self.logo)
         except (OSError,tk.TclError): self.logo=None
-        ttk.Label(frame,text='IPPLIAP Desktop 1.0.3',style='Header.TLabel').grid(row=0,column=0,columnspan=2,sticky='w')
+        ttk.Label(frame,text='IPPLIAP Desktop 1.0.4',style='Header.TLabel').grid(row=0,column=0,columnspan=2,sticky='w')
         ttk.Label(frame,text='Gestión institucional · Uso privado').grid(row=1,column=0,columnspan=2,sticky='w',pady=(0,15))
         self.status=tk.StringVar(value='Servidor detenido');self.address=tk.StringVar(value='Acceso compartido deshabilitado')
         ttk.Label(frame,textvariable=self.status,font=('Segoe UI',12,'bold')).grid(row=2,column=0,columnspan=2,sticky='w')
@@ -54,6 +55,7 @@ class Panel:
         ttk.Button(frame,text='Ver diagnóstico de arranque',command=self.diagnostics).grid(row=14,column=0,sticky='ew',padx=3,pady=4)
         self.mode_button=ttk.Button(frame,text='Cambiar modo de este equipo',command=self.reset_mode);self.mode_button.grid(row=14,column=1,sticky='ew',padx=3,pady=4)
         self.started_at=None
+        attach_panel_help(frame, root)
         self.refresh();root.after(150,self.poll)
     def refresh(self):
         running=self.process is not None
@@ -68,7 +70,9 @@ class Panel:
         if self.process or self.busy:return
         if lan:
             if not (self.storage.config/'lan.json').is_file():
-                messagebox.showinfo('Red HTTPS','Configure primero los equipos y el firewall con el botón Configurar red HTTPS.');configure_server(self.root,self.storage);return
+                messagebox.showinfo('Red HTTPS','Primera configuración: el asistente prepara el nombre privado, los equipos y el firewall. No necesita comandos.',parent=self.root)
+                configure_server(self.root,self.storage)
+                if not (self.storage.config/'lan.json').is_file(): return
             if not messagebox.askyesno('Red HTTPS','¿Iniciar acceso compartido en la red privada configurada? Use solo equipos y certificados autorizados.'):return
         self.stopping=False;self.last_error='';self.started_at=time.monotonic()
         self.status.set('Iniciando servidor…');self.address.set('Comprobando HTTPS…' if lan else 'Acceso compartido deshabilitado')
@@ -97,7 +101,13 @@ class Panel:
             while True:
                 kind,value=self.events.get_nowait()
                 if kind=='ready':
-                    if not self.stopping:self.url=value;self.status.set('Servidor activo');self.address.set(value);self.note('READY '+value);self.refresh()
+                    if not self.stopping:
+                        self.url=value;self.status.set('Servidor activo');self.address.set(value);self.note('READY '+value);self.refresh()
+                        if getattr(self, 'initial_setup', False) and value.startswith('http://'):
+                            self.initial_setup=False
+                            self.root.after_idle(lambda: self.open_path('desktop-auth/login'))
+                        if value.startswith('https://'):
+                            self.root.after_idle(lambda u=value: offer_server_trust(self.root,self.storage,u) if self.url==u and not self.stopping else None)
                 elif kind=='server_error':self.last_error=value;self.note('ERROR '+value)
                 elif kind=='stage':
                     self.note('STAGE '+value)
@@ -202,7 +212,14 @@ def main():
     mode=select_mode(root,s)
     if not mode:root.destroy();return
     root.deiconify()
-    if mode=='server':Panel(root,s)
+    if mode=='server':
+        panel=Panel(root,s)
+        if not s.database.exists():
+            def initial_account():
+                if messagebox.askyesno('Primera configuración', 'Cree primero su cuenta responsable en modo local. Después detenga el servidor y encienda HTTPS para configurar la red una sola vez. ¿Iniciar ahora?',parent=root):
+                    panel.initial_setup=True
+                    panel.start()
+            root.after_idle(initial_account)
     else:client_window(root,s)
     root.mainloop()
 

@@ -10,7 +10,7 @@
 [Setup]
 AppId={{8D8C28F1-93A7-4E8B-9DC1-1F20A6A78DE3}
 AppName=IPPLIAP Desktop
-AppVersion=1.0.3
+AppVersion=1.0.4
 AppPublisher=IPPLIAP
 DefaultDirName={localappdata}\Programs\IPPLIAP Desktop
 DefaultGroupName=IPPLIAP Desktop
@@ -20,7 +20,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 DisableProgramGroupPage=yes
 OutputDir={#OutputFolder}
-OutputBaseFilename=IPPLIAP_Setup_1.0.3
+OutputBaseFilename=IPPLIAP_Setup_1.0.4
 SetupIconFile={#AppIcon}
 UninstallDisplayIcon={app}\IPPLIAP.exe
 Compression=lzma2

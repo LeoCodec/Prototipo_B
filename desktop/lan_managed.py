@@ -15,21 +15,22 @@ import threading
 import time
 import urllib.request
 
-from desktop.network import validate_lan, TrustedLAN, caddy_config
+from desktop.network import validate_lan, TrustedLAN, caddy_config, validate_hostname, https_url
 from desktop.server import configure_environment, validate_app, lifecycle_logger
 from desktop.maintenance import maintenance_lock
 from desktop.managed_server import RunningServer
 from desktop.windows_process import external_dll_search
 
 
-def load_plan(path, rows=None):
+def load_plan(path, rows=None, *, include_hostname=False):
     data = json.loads(Path(path).read_text(encoding='utf-8-sig'))
-    if not isinstance(data, dict) or set(data) != {'ip', 'allowed', 'port', 'caddy', 'sha256'}:
+    if not isinstance(data, dict) or set(data) not in ({'ip', 'allowed', 'port', 'caddy', 'sha256'}, {'ip', 'allowed', 'port', 'caddy', 'sha256', 'hostname'}):
         raise ValueError('InvalidLANConfig')
     if (not isinstance(data['ip'], str) or type(data['port']) is not int
             or not isinstance(data['allowed'], list) or not data['allowed']
             or not all(isinstance(x, str) for x in data['allowed'])):
         raise ValueError('InvalidLANConfig')
+    validate_hostname(data.get('hostname',''))
     ip, allowed, port = validate_lan(data['ip'], data['allowed'], data['port'], rows)
     caddy = Path(data['caddy'])
     if not caddy.is_absolute() or not caddy.is_file() or caddy.name.lower() != 'caddy.exe':
@@ -39,14 +40,15 @@ def load_plan(path, rows=None):
     with caddy.open('rb') as f:
         if not secrets.compare_digest(hashlib.file_digest(f, 'sha256').hexdigest(), data['sha256'].lower()):
             raise ValueError('CaddyHashMismatch')
-    return ip, allowed, port, caddy.resolve()
+    plan = (ip, allowed, port, caddy.resolve())
+    return (*plan, validate_hostname(data.get('hostname',''))) if include_hostname else plan
 
 
-def lan_config(ip, allowed, port, backend, pki_dir):
+def lan_config(ip, allowed, port, backend, pki_dir, hostname=''):
     path = Path(pki_dir).as_posix()
     if any(x in path for x in ('"', '\n', '\r', '{', '}')):
         raise ValueError('InvalidPKIPath')
-    return caddy_config(ip, allowed, port, backend).replace(
+    return caddy_config(ip, allowed, port, backend, hostname).replace(
         '    admin off\n', '    admin off\n    storage file_system "'+path+'"\n'
         '    servers {\n        protocols h1 h2\n    }\n', 1)
 
@@ -132,7 +134,7 @@ def main(argv=None):
         s=configure_environment(args.data_dir)
         with maintenance_lock(s.root):
             logger=lifecycle_logger(s)
-            stage='plan'; print('STAGE Verificando configuracion LAN',flush=True); ip,allowed,port,caddy=load_plan(s.config/'lan.json')
+            stage='plan'; print('STAGE Verificando configuracion LAN',flush=True); ip,allowed,port,caddy,hostname=load_plan(s.config/'lan.json', include_hostname=True)
             stage='port'
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
                 if os.name=='nt': sock.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
@@ -148,14 +150,14 @@ def main(argv=None):
                     raise ValueError('ResponsibleRequired')
             app.config.update(IPPLIAP_LAN_MODE=True,SESSION_COOKIE_SECURE=True)
             token=secrets.token_hex(32)
-            app.wsgi_app=TrustedLAN(app.wsgi_app,ip,allowed,port,token)
+            app.wsgi_app=TrustedLAN(app.wsgi_app,ip,allowed,port,token,hostname)
             env=os.environ.copy();env['IPPLIAP_PROXY_TOKEN']=token
             pki=s.config/'lan-pki'; pki.mkdir(exist_ok=True)
             ca=pki/'pki'/'authorities'/'local'/'root.crt'
             if not pki.resolve().is_relative_to(s.config.resolve()): raise ValueError('InvalidPKIPath')
-            url=f'https://{ip}:{port}/'
+            url=https_url(ip,port)
             with RunningServer(app,0) as backend, tempfile.TemporaryDirectory(prefix='lan-',dir=s.config) as tmp:
-                cfg=Path(tmp)/'Caddyfile'; cfg.write_text(lan_config(ip,allowed,port,backend.port,pki),encoding='utf-8')
+                cfg=Path(tmp)/'Caddyfile'; cfg.write_text(lan_config(ip,allowed,port,backend.port,pki,hostname),encoding='utf-8')
                 cmd=[str(caddy),'validate','--config',str(cfg),'--adapter','caddyfile']
                 stage='caddy_validate'
                 print('STAGE Validando Caddy',flush=True)
@@ -186,6 +188,19 @@ def main(argv=None):
                         stop.wait(.5)
                     if stop.is_set(): return 0
                     logger.info('LAN TLS health confirmed; authorized client IPs: %d',len(allowed))
+                    if hostname:
+                        # IP remains usable even when DNS has not been commissioned.
+                        named_url=https_url(hostname,port)
+                        try:
+                            answers={x[4][0] for x in socket.getaddrinfo(hostname,port,type=socket.SOCK_STREAM)}
+                            if answers != {ip}: raise ValueError('DNSMismatch')
+                            if not health(named_url,ca): raise ValueError('NamedTLSHealth')
+                        except (OSError,ValueError) as exc:
+                            logger.warning('DNS alias not verified; using IP: %s',type(exc).__name__)
+                        else:
+                            url=named_url
+                            logger.info('Named LAN TLS health confirmed: %s',hostname)
+                    if stop.is_set(): return 0
                     print('READY '+url,flush=True)
                     stage='runtime'
                     while not stop.wait(1):
