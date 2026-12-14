@@ -34,7 +34,7 @@ def install_audit(app):
         if endpoint=='static' or request.method=='OPTIONS': return response
         user=getattr(g,'desktop_user',None)
         args=request.view_args or {}
-        target=next((args[k] for k in ('study_id','user_id','invitation_id') if isinstance(args.get(k),int)),None)
+        target=getattr(g,'desktop_target_id',None) or next((args[k] for k in ('study_id','user_id','invitation_id') if isinstance(args.get(k),int)),None)
         try:
             record(endpoint,request.method,response.status_code,request.remote_addr or '',user['id'] if user else getattr(g,'desktop_login_actor',None),target)
         except Exception:

@@ -1,4 +1,4 @@
-"""Deny by default. Practicantes see only assigned, masked summaries."""
+"""Deny by default. Practicantes operate on explicitly assigned cases only."""
 from flask import abort, g, redirect, request, url_for
 from app.models.user import identity_db
 
@@ -24,8 +24,9 @@ def assign(user_id, study_id, enable=True):
     from app.models.study import Study
     if not db.session.get(Study,study_id) or db.session.get(Study,study_id).status=='ARCHIVADO': raise ValueError('El expediente no existe.')
     with identity_db(True) as con:
-        u=con.execute('SELECT role,active FROM users WHERE id=?',(user_id,)).fetchone()
-        if not u or u['role']!='practicante' or not u['active']: raise ValueError('Seleccione un practicante activo.')
+        u=con.execute('SELECT role,active,expires_at FROM users WHERE id=?',(user_id,)).fetchone()
+        from app.services.authentication_service import eligible
+        if not u or u['role']!='practicante' or (enable and not eligible(u)): raise ValueError('Seleccione un practicante activo.')
         if enable: con.execute('INSERT OR IGNORE INTO case_assignments VALUES(?,?)',(user_id,study_id))
         else: con.execute('DELETE FROM case_assignments WHERE user_id=? AND study_id=?',(user_id,study_id))
 
@@ -41,7 +42,7 @@ def permitted(role, endpoint, method='GET'):
     if role=='responsable': return endpoint in SHARED|RESPONSIBLE_ONLY|ADMIN
     if role=='soporte': return endpoint in {'desktop_audit.index','desktop_audit.summary'}
     if role=='trabajo_social': return endpoint in SHARED
-    if role=='practicante': return endpoint in PRACTICE
+    if role=='practicante': return endpoint in SHARED|PRACTICE|RESPONSIBLE_ONLY
     return False
 
 def install_permissions(app):
@@ -55,6 +56,7 @@ def install_permissions(app):
         endpoint=request.endpoint or ''
         if user['role']=='soporte' and endpoint=='main.index' and request.method=='GET':
             return redirect(url_for('desktop_audit.index'))
-        if user['role']=='practicante' and endpoint in {'main.index','institutional.index'} and request.method=='GET':
-            return redirect(url_for('desktop_permissions.my_cases'))
         if not permitted(user['role'],endpoint,request.method): abort(403)
+        if user['role']=='practicante' and endpoint.startswith('institutional.'):
+            study_id=(request.view_args or {}).get('study_id')
+            if study_id is not None and study_id not in assigned_ids(user['id']): abort(403)

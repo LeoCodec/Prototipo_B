@@ -1,5 +1,5 @@
 ﻿from datetime import datetime
-from flask import Blueprint, render_template, request, redirect, url_for
+from flask import Blueprint, render_template, request, redirect, url_for, current_app, g
 from ..extensions import db
 from ..models import Study
 
@@ -8,7 +8,13 @@ main_bp = Blueprint("main", __name__)
 
 @main_bp.route("/")
 def index():
-    studies = Study.query.order_by(Study.created_at.desc()).all()
+    q=Study.query
+    if current_app.config.get('IPPLIAP_DESKTOP_MODE'):
+        q=q.filter(Study.status!='ARCHIVADO')
+        if g.desktop_user['role']=='practicante':
+            from app.services.permission_service import assigned_ids
+            q=q.filter(Study.id.in_(assigned_ids(g.desktop_user['id'])))
+    studies=q.order_by(Study.created_at.desc()).all()
     return render_template("index.html", studies=studies)
 
 

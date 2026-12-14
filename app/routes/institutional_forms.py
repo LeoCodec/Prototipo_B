@@ -4,6 +4,7 @@ from pathlib import Path
 from functools import wraps
 from threading import RLock
 import shutil
+import uuid
 from app.services.map_attachment_service import attachment_path, save_attachment, attachment_slots
 from flask import Blueprint,current_app,flash,jsonify,redirect,render_template,request,send_file,url_for,g,abort
 from app.extensions import db
@@ -44,19 +45,43 @@ def _sync(study,p):
 
 def _active_study(study_id):
     s=Study.query.get_or_404(study_id)
-    if current_app.config.get('IPPLIAP_DESKTOP_MODE') and s.status=='ARCHIVADO': abort(404)
+    if current_app.config.get('IPPLIAP_DESKTOP_MODE'):
+        if s.status=='ARCHIVADO': abort(404)
+        from app.services.permission_service import assigned_ids
+        if g.desktop_user['role']=='practicante' and study_id not in assigned_ids(g.desktop_user['id']): abort(403)
     return s
 
 @institutional_bp.get("/")
 def index():
     desktop=current_app.config.get('IPPLIAP_DESKTOP_MODE')
     q=Study.query.filter(Study.status!='ARCHIVADO') if desktop else Study.query
+    if desktop and g.desktop_user['role']=='practicante':
+        from app.services.permission_service import assigned_ids
+        q=q.filter(Study.id.in_(assigned_ids(g.desktop_user['id'])))
     archived=Study.query.filter_by(status='ARCHIVADO').order_by(Study.id.desc()).all() if desktop and g.desktop_user['role']=='responsable' else []
     return render_template("institutional_cases.html",studies=q.order_by(Study.id.desc()).all(),archived=archived)
 
 @institutional_bp.post("/nuevo")
+@_ps72b_serial_write
 def new_case():
-    name=(request.form.get("student_name") or "").strip() or "Nuevo estudio";s=Study(folio="ES-"+datetime.now().strftime("%Y%m%d-%H%M%S"),student_name=name,status="FORMULARIO");db.session.add(s);db.session.commit();return redirect(url_for("institutional.form",study_id=s.id))
+    name=(request.form.get("student_name") or "").strip() or "Nuevo estudio"
+    if len(name)>180: abort(400)
+    desktop=current_app.config.get('IPPLIAP_DESKTOP_MODE')
+    folio="ES-"+datetime.now().strftime("%Y%m%d-%H%M%S")
+    if desktop: folio+='-'+uuid.uuid4().hex[:10]
+    s=Study(folio=folio,student_name=name,status="FORMULARIO")
+    db.session.add(s);db.session.commit()
+    if desktop:
+        g.desktop_target_id=s.id
+        if g.desktop_user['role']=='practicante':
+            from app.services.permission_service import assign
+            try: assign(g.desktop_user['id'],s.id)
+            except Exception:
+                # Separate DBs: a failed assignment must never grant access to other cases.
+                current_app.logger.error('Automatic case assignment failed')
+                flash('El expediente se creó, pero no pudo asignarse. Solicite apoyo a la responsable.','error')
+                return redirect(url_for('institutional.index'))
+    return redirect(url_for("institutional.form",study_id=s.id))
 
 @institutional_bp.get("/<int:study_id>")
 def form(study_id):
@@ -65,7 +90,15 @@ def form(study_id):
 @institutional_bp.post("/<int:study_id>/guardar")
 @_ps72b_serial_write
 def save(study_id):
-    s=_active_study(study_id);p=save_form(current_app.instance_path,study_id,request.get_json(silent=True) or {});_sync(s,p);return jsonify(ok=True,updated_at=p.get("updated_at"),calculation=p.get("calculation",{}),maps_url=p.get("maps_url",""),maps_static_url=p.get("maps_static_url",""))
+    s=_active_study(study_id);body=request.get_json(silent=True) or {}
+    if current_app.config.get('IPPLIAP_DESKTOP_MODE') and g.desktop_user['role']=='practicante':
+        if not isinstance(body,dict) or not isinstance(body.get('data'),dict): abort(400)
+        old=load_form(current_app.instance_path,study_id).get('data',{})
+        # Preserve authorized fields server-side, even if a crafted request modifies them.
+        for key in ('final_fee','colegiatura_maxima'):
+            if key in old: body['data'][key]=old[key]
+            else: body['data'].pop(key,None)
+    p=save_form(current_app.instance_path,study_id,body);_sync(s,p);return jsonify(ok=True,updated_at=p.get("updated_at"),calculation=p.get("calculation",{}),maps_url=p.get("maps_url",""),maps_static_url=p.get("maps_static_url",""))
 
 @institutional_bp.post("/<int:study_id>/dictado")
 def dictation(study_id):
@@ -140,7 +173,13 @@ def bulk_excel():
         except:pass
     if not ids:flash("Seleccione al menos un caso.","warning");return redirect(url_for("institutional.index"))
     q=Study.query.filter(Study.id.in_(ids))
-    if current_app.config.get('IPPLIAP_DESKTOP_MODE'): q=q.filter(Study.status!='ARCHIVADO')
+    if current_app.config.get('IPPLIAP_DESKTOP_MODE'):
+        q=q.filter(Study.status!='ARCHIVADO')
+        if g.desktop_user['role']=='practicante':
+            from app.services.permission_service import assigned_ids
+            allowed=set(assigned_ids(g.desktop_user['id']))
+            if not set(ids)<=allowed: abort(403)
+            q=q.filter(Study.id.in_(allowed))
     studies=q.order_by(Study.id.asc()).all()
     if len(studies)!=len(set(ids)): abort(404)
     f=build_bulk_excel(studies,current_app.instance_path);return send_file(f,as_attachment=True,download_name="IPPLIAP_Estudios_"+datetime.now().strftime("%Y%m%d_%H%M")+".xlsx",mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
