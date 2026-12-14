@@ -13,13 +13,18 @@ from tkinter import ttk, messagebox, simpledialog, filedialog
 import webbrowser
 from desktop.backup import create_backup, unpack, restore_new
 from desktop.storage import desktop_storage
+from desktop.packaging_runtime import data_directory, server_command, logo_path, used_bytes, network_summary
+from desktop.panel_icons import load_icons
 
 class Panel:
     def __init__(self,root,storage):
         self.root=root;self.storage=storage;self.process=None;self.url=None;self.events=queue.Queue();self.busy=False;self.closing=False
-        root.title('IPPLIAP Desktop 1.0');root.geometry('590x620');root.minsize(510,560);root.configure(bg='#eef2e8');root.protocol('WM_DELETE_WINDOW',self.close)
+        root.title('IPPLIAP Desktop 1.0');root.geometry('640x720');root.minsize(550,650);root.configure(bg='#eef2e8');root.protocol('WM_DELETE_WINDOW',self.close)
         style=ttk.Style(root);style.configure('TButton',padding=9,font=('Segoe UI',10));style.configure('TLabel',font=('Segoe UI',11));style.configure('Header.TLabel',font=('Segoe UI',20,'bold'),foreground='#36580c');style.configure('Accent.TButton',font=('Segoe UI',12,'bold'))
         frame=ttk.Frame(root,padding=18);frame.pack(fill='both',expand=True);frame.columnconfigure(0,weight=1);frame.columnconfigure(1,weight=1)
+        try:
+            self.logo=tk.PhotoImage(file=str(logo_path())); root.iconphoto(True,self.logo)
+        except (OSError,tk.TclError): self.logo=None
         ttk.Label(frame,text='IPPLIAP Desktop 1.0',style='Header.TLabel').grid(row=0,column=0,columnspan=2,sticky='w')
         ttk.Label(frame,text='Gestión institucional · Uso privado').grid(row=1,column=0,columnspan=2,sticky='w',pady=(0,15))
         self.status=tk.StringVar(value='Servidor detenido');self.address=tk.StringVar(value='Acceso compartido deshabilitado')
@@ -37,6 +42,10 @@ class Panel:
             b=ttk.Button(frame,text=title,command=fn);b.grid(row=8+i//2,column=i%2,sticky='ew',padx=3,pady=4);self.offline.append(b)
         ttk.Button(frame,text='Ayuda y seguridad',command=self.help).grid(row=10,column=0,columnspan=2,sticky='ew',pady=8)
         ttk.Label(frame,text='Para respaldar, cierre los formularios y detenga el servidor.\nEl acceso de otros equipos se configura por separado.',wraplength=500).grid(row=11,column=0,columnspan=2,sticky='w')
+        self.icons=load_icons(root)
+        for button,key in zip([self.start_button,self.stop_button,*self.online,*self.offline], ["start","stop","web","users","invite","assign","shield","backup","verify","restore","disk"]):
+            button.configure(image=self.icons[key],compound="left")
+        ttk.Button(frame,text="Consultar red local",image=self.icons["network"],compound="left",command=self.network_info).grid(row=12,column=0,columnspan=2,sticky="ew",pady=4)
         self.refresh();root.after(150,self.poll)
     def refresh(self):
         running=self.process is not None
@@ -47,7 +56,7 @@ class Panel:
         if self.process or self.busy:return
         self.status.set('Iniciando servidor…');self.address.set('Acceso compartido deshabilitado')
         try:
-            self.process=subprocess.Popen([sys.executable,'-m','desktop.managed_server','--data-dir',str(self.storage.root)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf-8',errors='replace',creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+            self.process=subprocess.Popen(server_command(self.storage.root),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf-8',errors='replace',creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         except OSError: self.status.set('No se pudo iniciar');return
         proc=self.process
         def reader():
@@ -93,20 +102,22 @@ class Panel:
         pw=self.password(True)
         if pw is not None:self.work(lambda:'Respaldo creado:\n'+str(create_backup(self.storage,f,pw)))
     def verify(self):
-        f=filedialog.askopenfilename(filetypes=[('Respaldo cifrado','*.ipb')]);
+        f=filedialog.askopenfilename(initialdir=self.storage.backups,filetypes=[('Respaldo cifrado','*.ipb')]);
         if not f:return
         pw=self.password()
         if pw is not None:self.work(lambda:f'Respaldo auténtico: {len(unpack(f,pw))} archivos.')
     def restore(self):
-        f=filedialog.askopenfilename(filetypes=[('Respaldo cifrado','*.ipb')]);
+        f=filedialog.askopenfilename(initialdir=self.storage.backups,filetypes=[('Respaldo cifrado','*.ipb')]);
         if not f:return
-        parent=filedialog.askdirectory(title='Carpeta padre protegida para la copia restaurada');
+        parent=filedialog.askdirectory(initialdir=self.storage.root.parent,title='Carpeta padre protegida para la copia restaurada');
         if not parent:return
         name='IPPLIAP-Restaurado-'+datetime.now().strftime('%Y%m%d-%H%M%S');target=Path(parent)/name
         pw=self.password()
         if pw is not None:self.work(lambda:'Copia restaurada, original intacto:\n'+str(restore_new(f,target,pw))+'\nNo se activa automáticamente.')
     def disk(self):
-        free=shutil.disk_usage(self.storage.root).free/1024**3;messagebox.showinfo('Almacenamiento',f'{self.storage.root}\nEspacio disponible: {free:.2f} GiB')
+        free=shutil.disk_usage(self.storage.root).free/1024**3;used=used_bytes(self.storage.root)/1024**2;messagebox.showinfo('Almacenamiento',f'{self.storage.root}\nUso de IPPLIAP: {used:.2f} MiB\nEspacio disponible: {free:.2f} GiB')
+    def network_info(self):
+        messagebox.showinfo("Red local",network_summary()+"\n\nAcceso compartido desactivado. No se abren puertos desde este panel.")
     def help(self):messagebox.showinfo('Ayuda','Use una cuenta personal. No comparta contraseñas.\nRespalde con el servidor detenido. Guarde la frase aparte.\nEl panel requiere una sesión de Windows autorizada.\nLa red compartida requiere configuración técnica HTTPS.')
     def close(self):
         if self.busy:messagebox.showinfo('IPPLIAP','Espere a que termine el respaldo.');return
@@ -117,7 +128,7 @@ class Panel:
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--data-dir');a=p.parse_args()
-    path=a.data_dir or str(Path(os.environ['LOCALAPPDATA'])/'IPPLIAP-Desktop-Prueba')
+    path=a.data_dir or str(data_directory())
     s=desktop_storage(path);root=tk.Tk();Panel(root,s);root.mainloop()
 
 if __name__=='__main__':main()
