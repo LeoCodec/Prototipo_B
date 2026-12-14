@@ -1,0 +1,4 @@
+{% extends 'base.html' %}{% block content %}
+<section class="review-card"><h1>Seguridad institucional</h1><p>Resumen de las últimas 24 horas.</p>
+<p>Solicitudes sin autorización: {{ counts.get(401,0) }}.</p><p>Accesos rechazados: {{ counts.get(403,0) }}.</p><p>Solicitudes limitadas por seguridad: {{ counts.get(429,0) }}.</p>
+<p>Estos indicadores no demuestran una intrusión ni garantizan que no haya incidentes. Si observa actividad inusual, detenga el acceso compartido y contacte a soporte autorizado. No comparta contraseñas.</p></section>{% endblock %}

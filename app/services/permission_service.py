@@ -12,7 +12,7 @@ RESPONSIBLE_ONLY={'institutional.bulk_excel'}
 AUTH={'desktop_auth.login','desktop_auth.setup','desktop_auth.logout','desktop_admin.password','static'}
 ADMIN={'desktop_admin.index','desktop_admin.new_user','desktop_admin.update','desktop_admin.reset',
        'desktop_permissions.assignments','desktop_permissions.assign','desktop_permissions.unassign',
-       'desktop_invites.index','desktop_invites.create','desktop_invites.cancel','desktop_audit.index'}
+       'desktop_invites.index','desktop_invites.create','desktop_invites.cancel','desktop_audit.summary','institutional.archive','institutional.restore'}
 PRACTICE={'desktop_permissions.my_cases'}
 
 def init_assignments():
@@ -22,7 +22,7 @@ def init_assignments():
 def assign(user_id, study_id, enable=True):
     from app.extensions import db
     from app.models.study import Study
-    if not db.session.get(Study,study_id): raise ValueError('El expediente no existe.')
+    if not db.session.get(Study,study_id) or db.session.get(Study,study_id).status=='ARCHIVADO': raise ValueError('El expediente no existe.')
     with identity_db(True) as con:
         u=con.execute('SELECT role,active FROM users WHERE id=?',(user_id,)).fetchone()
         if not u or u['role']!='practicante' or not u['active']: raise ValueError('Seleccione un practicante activo.')
@@ -39,6 +39,7 @@ def masked_summary(study):
 def permitted(role, endpoint, method='GET'):
     if endpoint in AUTH: return True
     if role=='responsable': return endpoint in SHARED|RESPONSIBLE_ONLY|ADMIN
+    if role=='soporte': return endpoint in {'desktop_audit.index','desktop_audit.summary'}
     if role=='trabajo_social': return endpoint in SHARED
     if role=='practicante': return endpoint in PRACTICE
     return False
@@ -52,6 +53,8 @@ def install_permissions(app):
         user=getattr(g,'desktop_user',None)
         if not user: return None # authentication gate handles this
         endpoint=request.endpoint or ''
+        if user['role']=='soporte' and endpoint=='main.index' and request.method=='GET':
+            return redirect(url_for('desktop_audit.index'))
         if user['role']=='practicante' and endpoint in {'main.index','institutional.index'} and request.method=='GET':
             return redirect(url_for('desktop_permissions.my_cases'))
         if not permitted(user['role'],endpoint,request.method): abort(403)

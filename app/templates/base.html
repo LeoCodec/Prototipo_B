@@ -54,10 +54,14 @@
             </div>
         </a>
 
-        <div class="side-section-label">GESTIÓN INSTITUCIONAL</div>
+        {% if config.get('IPPLIAP_DESKTOP_MODE') and g.desktop_user %}<div class="side-info" style="margin:10px 0;overflow-wrap:anywhere"><div><small>Usuario activo</small><strong>{{ g.desktop_user.username }}</strong></div></div>{% endif %}
+        <div class="side-section-label">{% if config.get('IPPLIAP_DESKTOP_MODE') and g.desktop_user and g.desktop_user.role=='soporte' %}SOPORTE TÉCNICO{% else %}GESTIÓN INSTITUCIONAL{% endif %}</div>
 
         <nav class="side-nav">
-            {% if config.get('IPPLIAP_DESKTOP_MODE') and g.desktop_user and g.desktop_user.role=='practicante' %}
+            {% if config.get('IPPLIAP_DESKTOP_MODE') and g.desktop_user and g.desktop_user.role=='soporte' %}
+            <a class="side-link" href="{{url_for('desktop_audit.index')}}">Auditoría técnica</a>
+            <a class="side-link" href="{{url_for('desktop_audit.summary')}}">Seguridad institucional</a>
+            {% elif config.get('IPPLIAP_DESKTOP_MODE') and g.desktop_user and g.desktop_user.role=='practicante' %}
             <a class="side-link" href="{{url_for('desktop_permissions.my_cases')}}">Mis expedientes</a>
             {% else %}
             <a href="/" class="side-link">
@@ -87,7 +91,7 @@
             <a href="{{ url_for('inclusion.accessibility') }}" class="side-link"><i class="bi bi-universal-access" aria-hidden="true"></i><span>Accesibilidad</span></a>
             {% endif %}
             {% if config.get('IPPLIAP_DESKTOP_MODE') and g.desktop_user %}
-            {% if g.desktop_user.role=='responsable' %}<a class="side-link" href="{{url_for('desktop_audit.index')}}">Actividad y seguridad</a>{% endif %}
+            {% if g.desktop_user.role=='responsable' %}<a class="side-link" href="{{url_for('desktop_audit.summary')}}">Seguridad institucional</a>{% endif %}
             {% if g.desktop_user.role=='responsable' %}<a class="side-link" href="{{url_for('desktop_invites.index')}}">Invitar practicante</a>{% endif %}
             {% if g.desktop_user.role=='responsable' %}<a class="side-link" href="{{url_for('desktop_permissions.assignments')}}">Asignar expedientes</a>{% endif %}
             {% if g.desktop_user.role=='responsable' %}<a class="side-link" href="{{url_for('desktop_admin.index')}}">Administrar usuarios</a>{% endif %}
@@ -127,8 +131,15 @@
                 <strong>{% block page_name %}Estudio Socioeconómico{% endblock %}</strong>
             </div>
 
-            <div class="inc-mobile-links" aria-label="Inclusión"><a href="{{ url_for('inclusion.accessibility') }}">Accesibilidad</a></div>
-            <details class="ip-mobile-nav" id="ip-mobile-nav"><summary><i class="bi bi-list" aria-hidden="true"></i> Menú</summary><nav aria-label="Navegación principal móvil"><a href="/">Inicio</a><a href="{{ url_for('institutional.index') }}#nuevo">Nuevo estudio</a><a href="{{ url_for('institutional.index') }}">Casos y reportes</a><a href="{{ url_for('inclusion.accessibility') }}">Accesibilidad</a></nav></details>
+            {% if config.get('IPPLIAP_DESKTOP_MODE') and g.desktop_user %}
+            <span class="pilot-chip">Usuario: {{ g.desktop_user.username }}</span>
+            <details class="ip-mobile-nav" id="ip-mobile-nav"><summary>Menú</summary><nav aria-label="Navegación móvil">
+            {% if g.desktop_user.role=='soporte' %}<a href="{{url_for('desktop_audit.index')}}">Auditoría técnica</a><a href="{{url_for('desktop_audit.summary')}}">Seguridad</a>
+            {% elif g.desktop_user.role=='practicante' %}<a href="{{url_for('desktop_permissions.my_cases')}}">Mis expedientes</a>
+            {% else %}<a href="/">Inicio</a><a href="{{url_for('institutional.index')}}#nuevo">Nuevo estudio</a><a href="{{url_for('institutional.index')}}">Casos y reportes</a><a href="{{url_for('inclusion.accessibility')}}">Accesibilidad</a>{% if g.desktop_user.role=='responsable' %}<a href="{{url_for('desktop_admin.index')}}">Usuarios</a><a href="{{url_for('desktop_invites.index')}}">Invitaciones</a><a href="{{url_for('desktop_permissions.assignments')}}">Asignaciones</a><a href="{{url_for('desktop_audit.summary')}}">Seguridad</a>{% endif %}{% endif %}
+            <a href="{{url_for('desktop_admin.password')}}">Cambiar contraseña</a><form method="post" action="{{url_for('desktop_auth.logout')}}"><input type="hidden" name="csrf_token" value="{{desktop_csrf()}}"><button type="submit" class="btn">Cerrar sesión</button></form></nav></details>
+            {% else %}<div class="inc-mobile-links" aria-label="Inclusión"><a href="{{ url_for('inclusion.accessibility') }}">Accesibilidad</a></div>
+            <details class="ip-mobile-nav" id="ip-mobile-nav"><summary><i class="bi bi-list" aria-hidden="true"></i> Menú</summary><nav aria-label="Navegación principal móvil"><a href="/">Inicio</a><a href="{{ url_for('institutional.index') }}#nuevo">Nuevo estudio</a><a href="{{ url_for('institutional.index') }}">Casos y reportes</a><a href="{{ url_for('inclusion.accessibility') }}">Accesibilidad</a></nav></details>{% endif %}
 <span class="pilot-chip">
                 <span class="pilot-dot"></span>
                 Sistema activo

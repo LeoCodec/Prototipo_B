@@ -10,7 +10,7 @@ bp=Blueprint('desktop_permissions',__name__,url_prefix='/desktop-access')
 def assignments():
     admin_required()
     people=[u for u in users() if u['role']=='practicante' and u['active']]
-    cases=Study.query.order_by(Study.id.desc()).all()
+    cases=Study.query.filter(Study.status!='ARCHIVADO').order_by(Study.id.desc()).all()
     return render_template('desktop_security/assignments.html',people=people,cases=cases,assigned={u['id']:assigned_ids(u['id']) for u in people})
 
 def change(enable):
@@ -28,5 +28,5 @@ def unassign_case(): return change(False)
 def my_cases():
     if g.desktop_user['role']!='practicante': abort(403)
     ids=assigned_ids(g.desktop_user['id'])
-    cases=Study.query.filter(Study.id.in_(ids)).all() if ids else []
+    cases=Study.query.filter(Study.id.in_(ids),Study.status!='ARCHIVADO').all() if ids else []
     return render_template('desktop_security/my_cases.html',cases=[masked_summary(s) for s in cases])

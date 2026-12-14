@@ -34,7 +34,7 @@ class Panel:
         self.stop_button=ttk.Button(frame,text='Detener servidor',command=self.stop);self.stop_button.grid(row=4,column=1,sticky='ew',padx=3,pady=4)
         self.online=[]
         b=ttk.Button(frame,text='Abrir sistema socioeconómico',style='Accent.TButton',command=lambda:self.open_path(''));b.grid(row=5,column=0,columnspan=2,sticky='ew',pady=6);self.online.append(b)
-        routes=[('Administrar usuarios','desktop-admin/users'),('Invitar practicante','desktop-invites/'),('Asignar expedientes','desktop-access/assignments'),('Actividad y seguridad','desktop-audit/')]
+        routes=[('Administrar usuarios','desktop-admin/users'),('Invitar practicante','desktop-invites/'),('Asignar expedientes','desktop-access/assignments'),('Seguridad institucional','desktop-audit/summary')]
         for i,(title,path) in enumerate(routes):
             b=ttk.Button(frame,text=title,command=lambda p=path:self.open_path(p));b.grid(row=6+i//2,column=i%2,sticky='ew',padx=3,pady=4);self.online.append(b)
         self.offline=[]
