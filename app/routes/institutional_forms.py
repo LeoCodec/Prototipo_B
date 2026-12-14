@@ -4,7 +4,7 @@ from pathlib import Path
 from functools import wraps
 from threading import RLock
 import shutil
-from app.services.map_attachment_service import attachment_path, save_attachment
+from app.services.map_attachment_service import attachment_path, save_attachment, attachment_slots
 from flask import Blueprint,current_app,flash,jsonify,redirect,render_template,request,send_file,url_for,g,abort
 from app.extensions import db
 from app.models.study import Study
@@ -81,7 +81,9 @@ def dictation(study_id):
 @_ps72b_serial_write
 def map_attachment(study_id):
     s=_active_study(study_id)
-    path=attachment_path(current_app.instance_path,study_id)
+    raw=request.args.get('slot','1')
+    if raw not in {'1','2','3'}: return jsonify(ok=False,error='Captura no válida.'),400
+    path=attachment_path(current_app.instance_path,study_id,int(raw))
     if request.method=="GET":
         if not path.is_file(): return "",404
         response=send_file(path,mimetype="image/jpeg",conditional=False,max_age=0)
@@ -108,7 +110,7 @@ def close_study(study_id):
     p = load_form(current_app.instance_path, study_id)
     if not p.get("updated_at") or not p.get("data"):
         return jsonify(ok=False, error="Guarde y calcule el formulario antes de cerrar."), 409
-    if not attachment_path(current_app.instance_path, study_id).is_file():
+    if not attachment_slots(current_app.instance_path, study_id):
         return jsonify(ok=False, error="Adjunte la captura de ubicación antes de cerrar."), 409
     s.status = "CERRADO"
     db.session.commit()
@@ -117,17 +119,20 @@ def close_study(study_id):
 
 @institutional_bp.get("/<int:study_id>/preview")
 def preview(study_id):
-    s=_active_study(study_id);return render_template("institutional_preview.html",study=s,payload=load_form(current_app.instance_path,study_id),map_attached=attachment_path(current_app.instance_path,study_id).is_file())
+    s=_active_study(study_id);return render_template("institutional_preview.html",study=s,payload=load_form(current_app.instance_path,study_id),map_attached=bool(attachment_slots(current_app.instance_path,study_id)),map_slots=attachment_slots(current_app.instance_path,study_id))
 
 @institutional_bp.get("/<int:study_id>/excel")
+@_ps72b_serial_write
 def excel(study_id):
     s=_active_study(study_id);f=build_case_excel(s,current_app.instance_path);return send_file(f,as_attachment=True,download_name=f"{s.folio}_{s.student_name}_estudio.xlsx".replace(" ","_"),mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 @institutional_bp.get("/<int:study_id>/word")
+@_ps72b_serial_write
 def word(study_id):
     s=_active_study(study_id);f=build_case_word(s,current_app.instance_path);return send_file(f,as_attachment=True,download_name=f"{s.folio}_{s.student_name}_estudio.docx".replace(" ","_"),mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
 
 @institutional_bp.post("/exportar/excel")
+@_ps72b_serial_write
 def bulk_excel():
     ids=[]
     for v in request.form.getlist("study_ids"):
@@ -143,7 +148,8 @@ def bulk_excel():
 @institutional_bp.post("/<int:study_id>/eliminar")
 @_ps72b_serial_write
 def delete(study_id):
-    s=_active_study(study_id);delete_form(current_app.instance_path,study_id);attachment_path(current_app.instance_path,study_id).unlink(missing_ok=True)
+    s=_active_study(study_id);delete_form(current_app.instance_path,study_id)
+    for slot in (1,2,3): attachment_path(current_app.instance_path,study_id,slot).unlink(missing_ok=True)
     for p in (Path(current_app.instance_path)/"field_extractions"/f"study_{study_id}.json",Path(current_app.instance_path)/"analysis"/f"study_{study_id}.json"):
         if p.exists():p.unlink()
     db.session.delete(s);db.session.commit();flash("Caso eliminado.","success");return redirect(url_for("institutional.index"))

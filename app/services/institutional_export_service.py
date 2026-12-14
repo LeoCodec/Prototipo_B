@@ -280,6 +280,34 @@ def _income_rows(p, total_household_income):
     return rows
 
 
+# PS85C2: individually authorized case exports include local map captures.
+def _ps85c2_excel_maps(wb, instance_path, study_id):
+    from app.services.map_attachment_service import attachment_path, attachment_slots
+    from openpyxl.drawing.image import Image
+    slots=attachment_slots(instance_path,study_id)
+    if not slots: return
+    ws=wb.create_sheet('Capturas ubicación')
+    ws.column_dimensions['A'].width=85
+    row=1
+    for slot in slots:
+        ws.cell(row,1,{1:'Fachada o acceso',2:'Calle o segundo ángulo',3:'Referencia del entorno'}[slot])
+        image=Image(str(attachment_path(instance_path,study_id,slot)))
+        scale=min(1,560/image.width,350/image.height);image.width=int(image.width*scale);image.height=int(image.height*scale)
+        ws.add_image(image,f'A{row+1}');row+=int(image.height/18)+5
+
+def _ps85c2_word_maps(doc, instance_path, study_id):
+    from app.services.map_attachment_service import attachment_path, attachment_slots
+    from docx.shared import Inches
+    from PIL import Image
+    slots=attachment_slots(instance_path,study_id)
+    if not slots: return
+    doc.add_page_break();doc.add_heading('Capturas de ubicación',level=1)
+    for slot in slots:
+        path=attachment_path(instance_path,study_id,slot)
+        doc.add_paragraph({1:'Fachada o acceso',2:'Calle o segundo ángulo',3:'Referencia del entorno'}[slot])
+        with Image.open(path) as im: w,h=im.size
+        doc.add_picture(str(path),width=Inches(min(5.8,4.0*w/h)))
+
 def build_case_excel(study, instance_path):
     p, d, c = payload(study, instance_path)
     wb = Workbook()
@@ -488,6 +516,7 @@ def build_case_excel(study, instance_path):
     if has_app_context() and current_app.config.get('IPPLIAP_DESKTOP_MODE'):
         from app.services.desktop_hardening import neutralize_workbook_formulas
         neutralize_workbook_formulas(wb)
+    _ps85c2_excel_maps(wb, instance_path, study.id)
     wb.save(out)
     out.seek(0)
     return out
@@ -662,6 +691,7 @@ def build_case_word(study, instance_path):
     )
 
     out = BytesIO()
+    _ps85c2_word_maps(doc, instance_path, study.id)
     doc.save(out)
     out.seek(0)
     return out

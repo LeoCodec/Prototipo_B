@@ -6,8 +6,14 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 MAX_BYTES=5*1024*1024
 MAX_PIXELS=20_000_000
 
-def attachment_path(instance_path, study_id):
-    return Path(instance_path)/"map_attachments"/f"study_{int(study_id)}.jpg"
+def attachment_path(instance_path, study_id, slot=1):
+    # Slot 1 deliberately preserves legacy filenames.
+    if type(slot) is not int or slot not in (1,2,3): raise ValueError('Captura no válida.')
+    suffix='' if slot==1 else f'_{slot}'
+    return Path(instance_path)/"map_attachments"/f"study_{int(study_id)}{suffix}.jpg"
+
+def attachment_slots(instance_path, study_id):
+    return [slot for slot in (1,2,3) if attachment_path(instance_path,study_id,slot).is_file()]
 
 def save_attachment(path, upload):
     if upload is None: raise ValueError("Seleccione una imagen.")

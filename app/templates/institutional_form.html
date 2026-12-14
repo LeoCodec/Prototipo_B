@@ -37,12 +37,19 @@
 {{ input('maps_url_manual','Enlace de Google Maps confirmado (opcional)','url') }}
 </div>
 <p class="muted">Si Google Maps muestra varias coincidencias, pegue el enlace que usted confirm&oacute; manualmente. Ese enlace tendr&aacute; prioridad.</p>
-<section id="mapAttachment" data-url="{{ url_for('institutional.map_attachment',study_id=study.id) }}" style="border:1px dashed #77945a;border-radius:12px;padding:14px;margin:12px 0" tabindex="0">
-<strong>Captura de ubicación (requerida para el cierre del estudio)</strong><p>Abra Google Maps y verifique la referencia. Presione <kbd>Windows</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd>, seleccione el área del mapa, regrese aquí, haga clic en esta zona y presione <kbd>Ctrl</kbd> + <kbd>V</kbd>. También puede seleccionar un archivo.</p><p class="muted">Puede guardar avances sin captura. Incorpórela antes de cerrar el expediente.</p>
-<input id="mapFile" type="file" accept="image/png,image/jpeg,image/webp">
-<p id="mapAttachmentStatus" role="status" aria-live="polite"></p>
-<img id="mapAttachmentPreview" alt="Captura de referencia" style="max-width:100%;max-height:360px" hidden>
-<button type="button" class="btn" id="mapAttachmentDelete" hidden>Eliminar captura</button>
+<section id="mapAttachment" style="border:1px dashed #77945a;border-radius:12px;padding:14px;margin:12px 0">
+<strong>Capturas de ubicación (una requerida para el cierre; hasta tres)</strong><p>Puede adjuntar tres vistas distintas: fachada, calle y referencia. Confirme que corresponden al domicilio. No invente imágenes si no hay una vista disponible.</p>
+<p>Presione <kbd>Windows</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd>, seleccione el área, haga clic en la zona correspondiente y presione <kbd>Ctrl</kbd> + <kbd>V</kbd>. En algunos teclados se necesita <kbd>Fn</kbd> + <kbd>Impr Pant</kbd>. Para una imagen guardada, use Seleccionar archivo y busque Imágenes / Capturas de pantalla (o la carpeta que corresponda).</p>
+<p class="muted">Puede guardar avances sin captura. Cada imagen admite hasta 5 MB. Las imágenes permanecen en almacenamiento local.</p>
+<div class="ip-map-grid">
+{% for slot,title in [(1,'Fachada o acceso'),(2,'Calle o segundo ángulo'),(3,'Referencia del entorno')] %}
+<div class="ip-map-slot" data-url="{{url_for('institutional.map_attachment',study_id=study.id,slot=slot)}}" tabindex="0" aria-label="Captura {{slot}}: {{title}}">
+<strong>{{slot}}. {{title}}</strong><p>Haga clic y pegue, arrastre o seleccione un archivo.</p>
+<input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Seleccionar imagen {{slot}}">
+<p class="ip-map-status" role="status" aria-live="polite"></p>
+<img class="ip-map-preview" alt="Captura {{slot}}: {{title}}" hidden>
+<button type="button" class="btn ip-map-delete" hidden>Eliminar captura {{slot}}</button></div>
+{% endfor %}</div>
 </section><a id="mapsLink" class="btn" target="_blank" rel="noopener">Abrir en Google Maps</a></div><img id="mapsPreview" alt="Mapa de referencia" hidden></div></article></section>
 <section class="section"><article class="review-card"><span class="eyebrow">4 &middot; SITUACI&Oacute;N ECON&Oacute;MICA</span><h2>Ingresos del hogar</h2><div class="table-wrap"><table class="entry-table wide"><thead><tr><th>Integrante</th><th>Lugar de trabajo</th><th>Antig&uuml;edad</th><th>Puesto</th><th>Ingreso mensual</th><th>Aportaci&oacute;n mensual</th><th></th></tr></thead><tbody id="incomeRows"></tbody></table></div><button class="btn" type="button" id="addIncome">+ Agregar ingreso</button><div class="form-grid" style="margin-top:14px">{{ input('total_ingresos','Total de ingresos mensual (opcional si se llenan aportaciones)','number','0.01') }}{{ input('beca_actual_pct','Beca actual del alumno (%)','number','0.01') }}</div></article></section>
 <section class="section"><article class="review-card"><span class="eyebrow">5 &middot; DISTRIBUCI&Oacute;N DEL GASTO</span><h2>Gastos familiares</h2><p class="muted">Seleccione la periodicidad real de cada gasto. El sistema calcula su equivalente mensual.</p><div class="form-grid money-grid">{{ input('predial_anual','Impuesto predial (MXN)','number','0.01') }}{{ input('gastos_anuales','Otros gastos anuales (MXN)','number','0.01') }}{{ input('vacaciones_anual','Vacaciones (MXN)','number','0.01') }}{{ input('renta','Renta (MXN)','number','0.01') }}{{ input('luz','Luz (MXN)','number','0.01') }}{{ input('agua','Agua (MXN)','number','0.01') }}{{ input('telefono_gasto','Tel&eacute;fono (MXN)','number','0.01') }}{{ input('gas','Gas (MXN)','number','0.01') }}{{ input('alimentos','Alimentos (MXN)','number','0.01') }}{{ input('automovil','Autom&oacute;vil (MXN)','number','0.01') }}{{ input('pasajes','Pasajes (MXN)','number','0.01') }}{{ input('colegiaturas','Colegiaturas (MXN)','number','0.01') }}{{ input('vestido','Vestido (MXN)','number','0.01') }}{{ input('medico_medicinas','M&eacute;dico y medicinas (MXN)','number','0.01') }}{{ input('muebles_hogar','Muebles del hogar (MXN)','number','0.01') }}{{ input('creditos_personales','Cr&eacute;ditos personales (MXN)','number','0.01') }}{{ input('otros_gastos','Otros gastos (MXN)','number','0.01') }}</div>

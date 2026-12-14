@@ -19,7 +19,8 @@
 <p>Estado: <strong id="ps72bStudyStatus">{{ study.status }}</strong></p>
 {% if map_attached %}
 <p>Captura de ubicación adjunta. Verifique que corresponde al domicilio.</p>
-<img src="{{ url_for('institutional.map_attachment', study_id=study.id) }}" alt="Captura de ubicación adjunta" style="display:block;max-width:100%;max-height:320px">
+<p>{{map_slots|length}} de 3 capturas disponibles.</p>
+<div style="display:flex;gap:12px;flex-wrap:wrap">{% for slot in map_slots %}<figure style="margin:0;max-width:100%"><img src="{{url_for('institutional.map_attachment',study_id=study.id,slot=slot)}}" alt="Captura de ubicación {{slot}}" style="display:block;max-width:100%;max-height:320px"><figcaption>{{ {1:'Fachada o acceso',2:'Calle o segundo ángulo',3:'Referencia del entorno'}[slot] }}</figcaption></figure>{% endfor %}</div>
 {% else %}
 <p>Falta la captura de ubicación. Regrese al formulario para adjuntarla.</p>
 {% endif %}
