@@ -35,6 +35,7 @@
 <link rel="stylesheet" href="{{ url_for('static',filename='css/ippliap_ui.css') }}">
 <script defer src="{{ url_for('static',filename='js/ippliap_ui.js') }}"></script>
 {% if config.get('IPPLIAP_DESKTOP_MODE') %}<link rel="stylesheet" href="{{url_for('static',filename='css/ps85_help.css')}}"><script defer src="{{url_for('static',filename='js/ps85_help.js')}}"></script>{% endif %}
+{% if config.get('IPPLIAP_DESKTOP_MODE') and g.desktop_user and g.desktop_user.role in ['soporte','responsable'] %}<link rel="stylesheet" href="{{url_for('static',filename='css/ps85_dashboard.css')}}">{% endif %}
 </head>
 <body>
 <a class="inc-skip" href="#inc-main">Saltar al contenido</a>
