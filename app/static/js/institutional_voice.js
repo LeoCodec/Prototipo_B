@@ -297,7 +297,11 @@
     if(!review||!actualForm)return;
     const proposed=review.result.data||{};
     const live=review.applied;
-    const scope=recheckOnly?review.keys:null;
+    // PS85A: stable recheck, based on the original pending set.
+    const scope=recheckOnly?review.initialKeys:null;
+    const previous=review.keys?.size;
+    const source=norm(review.result.data?.dictado_original||textarea.value);
+    const noVehicle=/\b(?:la familia )?no (?:tiene|cuenta con) (?:automovil|auto|coche|vehiculo) propio\b/.test(source) && !/\b(?:la familia )?(?:si tiene|tiene|cuenta con) (?:automovil|auto|coche|vehiculo) propio\b/.test(source.replace(/\bno (?:tiene|cuenta con) (?:automovil|auto|coche|vehiculo) propio\b/g,''));
     const next=new Set();
     const family=actualRows(familyBody).filter(r=>has(r.nombre));
     const incomes=actualRows(incomeBody).filter(r=>has(r.integrante)&&(has(r.ingreso_mensual)||has(r.aportacion_mensual)));
@@ -321,7 +325,8 @@
       for(const [key,label] of fields){
         if(scope&&!scope.has(key))continue;
         const el=field(key);if(!el||!('value' in el))continue;
-        if(key==='total_ingresos'&&(incomes.length||(!live&&proposedIncome.length)))continue;
+        if(key==='total_ingresos')continue; // Alternative, checked with income-empty below.
+        if(noVehicle && ['transporte_modelo','transporte_anio'].includes(key))continue;
         const v=proposed[key], filled=has(el.value)&&(!el.checkValidity||el.checkValidity());
         if(live){if(!filled)add(list,key,label+': pendiente en el formulario; complete si corresponde.',el);continue;}
         if(!has(v)){if(!filled)add(list,key,label+': sin propuesta; complete si corresponde.',el);continue;}
@@ -341,9 +346,19 @@
     for(const p of activeFamily){const id='family:'+norm(p.nombre)+':'+norm(p.parentesco);const missing=['nombre','parentesco','edad','ocupacion'].filter(k=>!has(p[k]));if(missing.length)add(list,id,(p.nombre||'Integrante')+': revise '+missing.join(', ')+'.',familyBody.querySelector('input'));}
     if(live)for(const p of proposedFamily){if(!family.some(x=>norm(x.nombre)===norm(p.nombre)&&norm(x.parentesco)===norm(p.parentesco)))add(list,'unapplied-family:'+norm(p.nombre),'No se encontró la fila propuesta de '+p.nombre+'; confirme manualmente.',familyBody.querySelector('input'));}
     if(live)for(const p of proposedIncome){if(!incomes.some(x=>norm(x.integrante)===norm(p.integrante)))add(list,'unapplied-income:'+norm(p.integrante),'No se encontró el ingreso propuesto de '+p.integrante+'; revise la tabla.',incomeBody.querySelector('input'));}
+    if(live && typeof extraBody!=='undefined'){
+      const extras=actualRows(extraBody);
+      for(const p of review.result.extra_expenses||[]){
+        const matching=extras.filter(x=>norm(x.concepto)===norm(p.concepto));
+        if(matching.length!==1 || !has(matching[0].monto_mensual) || !Number.isFinite(Number(matching[0].monto_mensual)) || Number(matching[0].monto_mensual)<0 || !has(matching[0].periodicidad))
+          add(list,'extra:'+norm(p.concepto),'Revise el importe y periodicidad de '+p.concepto+'.',extraBody.querySelector('input'));
+      }
+    }
     currentIdentityWarnings().forEach(message=>add(list,'identity:'+message,message,incomeBody.querySelector('input')));
     if(list.children.length){const h=document.createElement('h4');h.textContent='Integrantes e ingresos';panel.append(h,list);}
+    if(!recheckOnly)review.initialKeys=new Set(next);
     review.keys=next;
+    if(recheckOnly){const p=document.createElement('p');p.textContent='Verificación actualizada: '+(previous??next.size)+' → '+next.size+' pendientes. No se modificaron datos.';panel.append(p);}
     summary.textContent='Correcciones manuales y campos por revisar ('+next.size+')';
     if(!next.size){const p=document.createElement('p');p.textContent='No quedan pendientes en esta revisión. Confirme los datos y los importes antes de cerrar.';panel.append(p);}
     warningsBox.append(panel);
@@ -434,6 +449,8 @@
 
     const proposalHeading=detectedBox.querySelector('strong');
     if(proposalHeading)proposalHeading.textContent='Datos propuestos (revise los valores aplicados en el formulario):';
+    const initialWarnings=warningsBox.querySelector('strong');
+    if(initialWarnings)initialWarnings.textContent='Avisos de la interpretación inicial (pueden haberse resuelto):';
     showManualReview(result,true);
     status.textContent = "Datos aplicados. Revise filas, importes y avisos; los campos no detectados se conservaron.";
   }

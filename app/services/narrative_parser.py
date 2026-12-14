@@ -147,7 +147,9 @@ def interpret_dictation(text):
   if re.search(r'\b(?:no vive|no forma parte|no convive|fallecio)\b',s):warnings.append('Se mencionó una persona que podría no integrar el hogar; revise manualmente.');continue
   name=person_name(raw,s); age=age_of(s)
   if role in STUDENT:
-   if name or age:student_records.append((name,age))
+   # PS85A: a narrative action is not an additional student.
+   explicit=bool(re.match(r'\s*(?:se llama|nombre(?: completo)?(?: es)?)\s+',s))
+   if age or (name and (explicit or re.match(r'\s*'+re.escape(fold(name))+r'\s+(?:vive|cursa|solicita|estudia|nacio|es)\b',s))):student_records.append((name,age))
    continue
   rel=REL[role]
   g=monetary(s,('gana','ingresa','percibe','recibe','sueldo','salario'), 'mensual',True)
@@ -294,6 +296,10 @@ def interpret_dictation(text):
  prepared=re.sub(r'\b(?:representan?|equivalen? a|ascienden? a|cuyo gasto es de)\s+(?=\$?\s*\d)', 'de ', prepared, flags=re.I)
  prepared=re.sub(r'\b(?:aparato auditivo)\s+cuyo gasto es de\s+', 'aparato auditivo de ', prepared, flags=re.I)
  prepared=re.sub(r'\bterapia por un importe de\s+', 'terapia de ', prepared, flags=re.I)
+ prepared=_ps85a_income_clauses(prepared)
+ prepared=re.sub(r'\btel[eé]fono e internet\s+cuestan\s+(?=\$?\s*\d)', 'internet cuesta ', prepared, flags=re.I)
+ prepared=re.sub(r'\bterapia especializada\s+de\s+(?=\$?\s*\d)', 'terapia de ', prepared, flags=re.I)
+ prepared=re.sub(r'\bmantenimiento de un aparato auditivo\s+por\s+(?=\$?\s*\d)', 'aparato auditivo de ', prepared, flags=re.I)
  r=_ps63_interpret(prepared); d=r['data']; d['dictado_original']=source
  f=fold(source)
  def put(k,v):
@@ -325,7 +331,7 @@ def interpret_dictation(text):
  m=cap(r'\bbeca actual(?: del alumno)?\s+(?:es\s+)?(?:del?\s+)?(\d{1,3}|cero)\s*(?:%|por ciento)')
  if m and 0<=number(m[1])<=100:put('beca_actual_pct',str(int(number(m[1]))))
  # Phone and address: no borrowing values from later subjects.
- grab('celular',r'\btelefono del alumno\s+(?:es\s+)?\d{10}\s+y\s+el celular\s+(?:es\s+)?(\d{10})\b')
+ grab('celular',r'\btelefono del alumno\s+(?:es\s+)?\d{10}\s+y\s+(?:el|su) celular\s+(?:es\s+)?(\d{10})\b')
  grab('celular',r'\bcelular del alumno\s*(?:es\s+|:\s*)?(\d{10})\b')
  grab('codigo_postal',r'\bcodigo postal(?: de prueba)?\s*(?:es\s+|:\s*)?(\d{5})\b')
  m=cap(r'\b(?:vive en|domicilio(?: del alumno)?(?: es)?|direccion(?: de referencia)?)\s+(?:la\s+)?(?:calle\s+(?:de\s+)?)?([^,;\n.]{2,80}),\s*(?:numero\s+)?([0-9]+(?:\s*[-/]?\s*[a-z])?),\s*(?:colonia\s+)?([^,;\n.]{2,65}),\s*(?:alcaldia\s+)?([^,;\n.]{2,65})(?:,\s*(\d{5}))?,\s*(ciudad de mexico|cdmx)\b')
@@ -334,7 +340,7 @@ def interpret_dictation(text):
   if m[5]:put('codigo_postal',m[5])
   put('maps_query',source[m.start(1):m.end(6)].strip())
  # Applicant is identified only when explicitly designated.
- m=cap(r'\b(?:la persona que solicita la beca es|(?:la|el) solicitante(?: de la beca)? es)\s+(?:su\s+)?(?:la\s+|el\s+)?(madre|mama|padre|papa|tutor|tutora)\s+([^,;\n.]{2,80}?)(?=,|\s+tiene\b|\s+de\s+\d|[.;\n]|$)')
+ m=cap(r'\b(?:la persona que solicita la beca es|(?:la|el) solicitante(?: de la beca)? es)\s+(?:su\s+)?(?:la\s+|el\s+)?(madre|mama|padre|papa|tutor|tutora)\s*,?\s+([^,;\n.]{2,80}?)(?=,|\s+tiene\b|\s+de\s+\d|[.;\n]|$)')
  if m:
   name=clean_name(source[m.start(2):m.end(2)]);rel=REL[m[1]]
   if name:
@@ -342,22 +348,28 @@ def interpret_dictation(text):
    member=next((x for x in r['family_members'] if fold(x['nombre'])==fold(name)),None)
    if member:
     if member.get('edad'):put('solicitante_edad',member['edad'])
-    if member.get('ocupacion'):put('solicitante_ocupacion',re.sub(r'\s+y no\b.*$','',member['ocupacion'],flags=re.I))
+    if member.get('ocupacion'):put('solicitante_ocupacion',re.sub(r'\s+(?:y no|desde hace)\b.*$','',member['ocupacion'],flags=re.I))
    # Limit pronouns to applicant paragraph, not subsequent family members.
-   end=re.search(r'\n\s*\n|\b(?:la razon|la familia|el alumno|el padre|la madre)\b',f[m.end():]);stop=m.end()+end.start() if end else min(len(f),m.end()+700)
+   end=re.search(r'\n\s*\n|(?<=[.!?])\s+(?=(?:la razon|la familia|el alumno|el padre|la madre)\b)',f[m.end():]);stop=m.end()+end.start() if end else min(len(f),m.end()+700)
+   # Explicit employment paragraph directly after the applicant description.
+   continuation=re.match(r'\n\s*\n\s*trabaja en\b',f[stop:])
+   if continuation:
+    tail=f[stop+continuation.end():]
+    boundary=re.search(r'\n\s*\n|(?<=[.!?])\s+(?=(?:la razon|la familia|el alumno|el padre|la madre)\b)',tail)
+    stop=stop+continuation.end()+(boundary.start() if boundary else min(len(tail),500))
    a=f[m.end():stop]; raw=source[m.end():stop]
-   for key,pat in [('solicitante_edad',r'^\s*,?\s*(?:de|tiene)\s+(\d{1,3})\s+anos'),('solicitante_telefono',r'\bsu telefono\s+(?:es\s+)?(\d{10})'),('solicitante_celular',r'\bsu celular\s+(?:es\s+)?(\d{10})'),('solicitante_escolaridad',r'\b(?:su escolaridad es|tiene escolaridad de)\s+([^.;\n]+)'),('solicitante_correo',r'\b(?:su correo electronico(?: de prueba)? es)\s+\[?([a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})'),('solicitante_trabajo',r'\b(?:su lugar de trabajo es|trabaja en)\s+([^.;\n]+)'),('solicitante_trabajo_telefono',r'\b(?:telefono del trabajo es)\s+(\d{10})')]:
+   for key,pat in [('solicitante_edad',r'^\s*,?\s*(?:de|tiene)\s+(\d{1,3})\s+anos'),('solicitante_telefono',r'\bsu telefono\s+(?:es\s+)?(\d{10})'),('solicitante_celular',r'\bsu celular\s+(?:es\s+)?(\d{10})'),('solicitante_escolaridad',r'\b(?:su escolaridad es|tiene escolaridad de)\s+([^.;\n]+?)(?=\s+y\s+(?:su ocupacion|trabaja)\b|[.;\n]|$)'),('solicitante_ocupacion',r'\bsu ocupacion es\s+([^.;\n]+)'),('solicitante_correo',r'\b(?:su correo electronico(?: de prueba)? es)\s+\[?([a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})'),('solicitante_trabajo',r'\b(?:su lugar de trabajo es|trabaja en)\s+([^.;\n]+)'),('solicitante_trabajo_telefono',r'\b(?:telefono del trabajo es)\s+(\d{10})')]:
     x=re.search(pat,a)
     if x:put(key,raw[x.start(1):x.end(1)].strip())
    if 'su domicilio es el mismo que el del alumno' in a and d.get('maps_query'):put('solicitante_domicilio',d['maps_query'])
  # Recover explicit, unambiguous tuition and utility phrases missed by the first pass.
- for key,aliases in [('telefono_gasto',('internet','telefono')),('vivienda_tipo',())]:
+ for key,aliases in [('telefono_gasto',('telefono e internet','internet','telefono')),('vivienda_tipo',())]:
   if key=='vivienda_tipo':
    m=cap(r'\btipo de vivienda\s+(?:es\s+)?(casa|departamento|cuarto|vecindad)\b')
    if m:put(key,m[1].capitalize())
    continue
   if key in d:continue
-  matches=list(re.finditer(r'\b(?:'+alt(aliases)+r')\s+(?:cuesta|es de|vale)\s+\$?\s*(\d+(?:[,.]\d+)*)\s+pesos\s+('+PER+r')\b',f))
+  matches=list(re.finditer(r'\b(?:'+alt(aliases)+r')\s+(?:cuestan?|es de|vale)\s+\$?\s*(\d+(?:[,.]\d+)*)\s+pesos\s+('+PER+r')\b',f))
   vals={(number(m[1]),period(m[2],'mensual')) for m in matches if not re.search(r'\b(?:no|sin)\s*$',f[max(0,m.start()-12):m.start()])}
   if len(vals)==1:
    v,p=next(iter(vals))
@@ -420,7 +432,7 @@ def interpret_dictation(text):
  if m:
   for k,i in [('calle',1),('numero',2),('colonia',3),('alcaldia_municipio',4),('estado',5)]:put(k,source[m.start(i):m.end(i)].strip())
   put('maps_query',source[m.start(1):m.end(5)].strip())
-  if d.get('solicitante_nombre') and re.search(r'\bsu domicilio es el mismo que el de (?:la alumna|el alumno)\b',f):put('solicitante_domicilio',d['maps_query'])
+  if d.get('solicitante_nombre') and re.search(r'\bsu domicilio es el mismo que el (?:de la alumna|del alumno|de el alumno)\b',f):put('solicitante_domicilio',d['maps_query'])
  grab('espacios_vivienda',r'\b(?:tiene|cuenta con)\s+((?:una?\s+)?sala[^.;\n]{0,100}\b(?:bano|banos)\b[^.;\n]*)')
  grab('transporte',r'\bel transporte que utiliza es\s+([^.;\n]+)')
  grab('contexto_sociofamiliar',r'\bel contexto sociofamiliar (?:corresponde a|es|incluye)\s+([^\n]+)')
@@ -444,7 +456,7 @@ def interpret_dictation(text):
   put('vacaciones_anual',0);d['vacaciones_anual_periodo']='anual'
  grab('razon_apoyo',r'\bla razon por la cual solicita ayuda financiera es que\s+([^.;\n]+)')
  if 'solicitante_escolaridad' in d:put('solicitante_escolaridad',re.split(r'\s+y trabaja\b',d['solicitante_escolaridad'],maxsplit=1,flags=re.I)[0])
- if len(matches)==1 and matches[0].get('puesto'):put('solicitante_ocupacion',matches[0]['puesto'])
+ if len(matches)==1 and matches[0].get('puesto') and not d.get('solicitante_ocupacion'):put('solicitante_ocupacion',re.split(r'\s+desde hace\b',matches[0]['puesto'],maxsplit=1,flags=re.I)[0])
  return r
 
 # PS72B: recognize PALA only when it is explicitly requested.
@@ -502,3 +514,26 @@ def interpret_dictation(text):
                           if not str(item).lower().startswith(("grado:", "grado o taller:"))]
     result["detected"].append("Grado o taller: " + value)
     return result
+
+# PS85A: consolidate only adjacent financial sentences explicitly linked to
+# a named family member. Keep the original transcription in dictado_original.
+def _ps85a_income_clauses(text):
+    parts=re.split(r'(\n[ \t]*\n)',text)
+    for i,paragraph in enumerate(parts):
+        f=fold(paragraph)
+        m=re.match(r'\s*(?:el|la)\s+(?:'+alt(REL)+r')\s+([^,.;\n]{2,90}?)\s+tiene\s+(?:\d{1,3}|'+WORDS+r')\s+anos\b',f)
+        if not m or not clean_name(paragraph[m.start(1):m.end(1)]):
+            continue
+        # The initial sentence establishes the subject. Join only immediate
+        # financial continuations, never across paragraphs or another subject.
+        sentences=re.split(r'(?<=[.!?])\s+',paragraph.strip())
+        head=sentences[0]
+        j=1
+        while j<len(sentences) and re.match(r'^(?:percibe|gana|recibe|aporta|contribuye con)\s+',fold(sentences[j])):
+            head=head.rstrip('.')+', '+sentences[j]
+            j+=1
+        head=re.sub(r'\brecibe\s+(?:una\s+)?pensi[oó]n\s+de\s+(?=\$?\s*\d)', 'recibe ', head, flags=re.I)
+        # Preserve all non-financial sentences unchanged.
+        parts[i]=' '.join([head,*sentences[j:]])
+    return ''.join(parts)
+
