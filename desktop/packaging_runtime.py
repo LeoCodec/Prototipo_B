@@ -15,13 +15,13 @@ def data_directory():
     return Path(base) / ('IPPLIAP-Desktop' if frozen() else 'IPPLIAP-Desktop-Prueba')
 
 
-def server_command(root):
+def server_command(root, lan=False):
     if frozen():
         path = Path(sys.executable).resolve().parent / 'server' / 'IPPLIAP_Server.exe'
         if not path.is_file():
             raise FileNotFoundError('Servidor de la instalacion no encontrado.')
-        return [str(path), '--data-dir', str(root)]
-    return [sys.executable, '-m', 'desktop.managed_server', '--data-dir', str(root)]
+        return [str(path), '--data-dir', str(root)] + (['--lan'] if lan else [])
+    return [sys.executable, '-m', 'desktop.lan_managed' if lan else 'desktop.managed_server', '--data-dir', str(root)]
 
 
 def logo_path():

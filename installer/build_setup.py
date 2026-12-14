@@ -20,7 +20,7 @@ def main():
     if out.exists():raise SystemExit('La carpeta setup ya existe; use otra compilacion limpia.')
     out.mkdir()
     subprocess.run([str(compiler),'/DBundleDir='+str(bundle),'/DOutputFolder='+str(out),'/DAppIcon='+str(icon),str(ROOT/'installer/IPPLIAP_Setup.iss')],check=True)
-    exe=out/'IPPLIAP_Setup_1.0.0.exe'
+    exe=out/'IPPLIAP_Setup_1.0.1.exe'
     if not exe.is_file():raise SystemExit('El instalador no fue generado.')
     with exe.open('rb') as stream: digest=hashlib.file_digest(stream,'sha256').hexdigest()
     (out/'SHA256SUMS.txt').write_text(digest+'  '+exe.name+'\n',encoding='utf-8')
